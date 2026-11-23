@@ -4,49 +4,12 @@
 const fs = require("fs");
 const path = require("path");
 const { execFileSync } = require("child_process");
-const { Wallet } = require("ethers");
 
 const ROOT = path.resolve(__dirname, "..");
 const BESU_DIR = __dirname;
-const ENV_FILE = path.join(ROOT, ".env");
 const { BESU_IMAGE, NODES, CHAIN_ID } = require("./network");
 
-const DEMO_ACCOUNTS = [
-  ["DEMO_OPERATOR_KEY", "운영자 (수사기관, 컨트랙트 owner)"],
-  ["DEMO_ISSUER_A_KEY", "발급자: 포렌식 업체 A"],
-  ["DEMO_ISSUER_B_KEY", "발급자: 수사기관 B"],
-  ["DEMO_HANDLER_A_KEY", "취급자: 업체 A의 분석가"],
-  ["DEMO_HANDLER_B_KEY", "취급자: 수사기관 B의 담당자"],
-  ["DEMO_WITNESS_KEY", "참관인: 피해 기업 담당자"],
-];
-
-function readEnv() {
-  if (!fs.existsSync(ENV_FILE)) return {};
-  const out = {};
-  for (const line of fs.readFileSync(ENV_FILE, "utf8").split("\n")) {
-    const m = line.match(/^\s*([A-Z0-9_]+)\s*=\s*(.*)\s*$/);
-    if (m) out[m[1]] = m[2];
-  }
-  return out;
-}
-
-function ensureDemoKeys() {
-  const env = readEnv();
-  const missing = DEMO_ACCOUNTS.filter(([k]) => !env[k]);
-  if (missing.length) {
-    let text = fs.existsSync(ENV_FILE) ? fs.readFileSync(ENV_FILE, "utf8") : "";
-    if (text && !text.endsWith("\n")) text += "\n";
-    text += "\n# 시연 전용 계정 (besu/generate.js가 생성). 공개 네트워크에서 쓰지 말 것\n";
-    for (const [k, label] of missing) {
-      text += `# ${label}\n${k}=${Wallet.createRandom().privateKey}\n`;
-      env[k] = "set";
-    }
-    fs.writeFileSync(ENV_FILE, text, { mode: 0o600 });
-    console.log(`.env에 시연용 키 ${missing.length}개를 새로 만들었다.`);
-  }
-  const fresh = readEnv();
-  return DEMO_ACCOUNTS.map(([k, label]) => ({ envKey: k, label, address: new Wallet(fresh[k]).address }));
-}
+const { ensureDemoKeys } = require("./demo-keys");
 
 function main() {
   const force = process.argv.includes("--force");
@@ -75,7 +38,7 @@ function main() {
       mixHash: "0x63746963616c2062797a616e74696e65206661756c7420746f6c6572616e6365",
       coinbase: "0x0000000000000000000000000000000000000000",
       alloc: Object.fromEntries(
-        accounts.map((a) => [a.address.slice(2).toLowerCase(), { comment: a.label, balance: "1000000000000000000000000" }]),
+        accounts.filter((a) => a.funded).map((a) => [a.address.slice(2).toLowerCase(), { comment: a.label, balance: "1000000000000000000000000" }]),
       ),
     },
     blockchain: { nodes: { generate: true, count: NODES.length } },
@@ -119,8 +82,8 @@ function main() {
 
     console.log("검증자 노드:");
     for (const s of summary) console.log(`  ${s.name.padEnd(13)} ${s.validator}  ${s.ip}`);
-    console.log("시연용 계정 (잔액 1,000,000 ETH):");
-    for (const a of accounts) console.log(`  ${a.envKey.padEnd(19)} ${a.address}  ${a.label}`);
+    console.log("시연용 계정 (잔액 있는 계정은 1,000,000 ETH):");
+    for (const a of accounts) console.log(`  ${a.envKey.padEnd(19)} ${a.address}  ${a.label}${a.funded ? "" : " (잔액 없음)"}`);
   } finally {
     fs.rmSync(work, { recursive: true, force: true });
   }

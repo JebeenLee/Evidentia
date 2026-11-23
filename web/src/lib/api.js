@@ -1,0 +1,57 @@
+// 게이트웨이 API. 토큰은 탭을 닫으면 사라지도록 sessionStorage에 둔다.
+import { GATEWAY } from "./config";
+
+const TOKEN_KEY = "evidentia.token";
+export const getToken = () => sessionStorage.getItem(TOKEN_KEY);
+export const setToken = (t) => (t ? sessionStorage.setItem(TOKEN_KEY, t) : sessionStorage.removeItem(TOKEN_KEY));
+
+export class ApiError extends Error {
+  constructor(status, message) {
+    super(message);
+    this.status = status;
+  }
+}
+
+export async function api(path, { method = "GET", body } = {}) {
+  let res;
+  try {
+    res = await fetch(`${GATEWAY}${path}`, {
+      method,
+      headers: { ...(getToken() ? { authorization: `Bearer ${getToken()}` } : {}), ...(body ? { "content-type": "application/json" } : {}) },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+  } catch {
+    throw new ApiError(0, `게이트웨이(${GATEWAY})에 연결할 수 없습니다. npm run gateway 로 켜져 있는지 확인하세요.`);
+  }
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    if (res.status === 401 && path.startsWith("/api")) window.dispatchEvent(new Event("evidentia:unauthorized"));
+    throw new ApiError(res.status, json.error || `요청 실패 (${res.status})`);
+  }
+  return json;
+}
+
+// ERC-4361 메시지 (gateway/lib/siwe.js와 같은 형식)
+const HEADER = " wants you to sign in with your Ethereum account:";
+export function formatMessage({ domain, address, statement, uri, chainId, nonce, issuedAt, expirationTime, resources = [] }) {
+  const lines = [`${domain}${HEADER}`, address, "", statement, "", `URI: ${uri}`, "Version: 1", `Chain ID: ${chainId}`, `Nonce: ${nonce}`, `Issued At: ${issuedAt}`, `Expiration Time: ${expirationTime}`];
+  if (resources.length) lines.push("Resources:", ...resources.map((r) => `- ${r}`));
+  return lines.join("\n");
+}
+
+/// DID 로그인: 로그인할 DID와 제시할 자격 id를 메시지에 적고 한 번 서명한다 (VP의 소유자 서명)
+export async function loginWithDid(signer, did, vcs) {
+  const ch = await api("/auth/challenge");
+  const message = formatMessage({ ...ch, address: await signer.getAddress(), resources: [did, ...vcs.map((v) => v.id)] });
+  const signature = await signer.signMessage(message);
+  const res = await api("/auth/login", { method: "POST", body: { message, signature, credentials: vcs } });
+  setToken(res.token);
+  return res;
+}
+
+export async function logout() {
+  try {
+    await api("/auth/logout", { method: "POST" });
+  } catch {}
+  setToken(null);
+}

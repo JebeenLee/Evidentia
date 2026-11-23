@@ -1,0 +1,70 @@
+// 로그인 상태. 역할은 게이트웨이가 체인에서 확인한 값(/api/me)만 쓴다.
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { ethers } from "ethers";
+import { api, getToken, logout as apiLogout } from "./lib/api";
+import { listVcs } from "./lib/vcstore";
+import { fromVerifiableCredential } from "./lib/evidentia";
+import { hasWallet } from "./lib/wallet";
+
+const SessionContext = createContext(null);
+
+export function SessionProvider({ children }) {
+  const [state, setState] = useState({ status: getToken() ? "loading" : "out", me: null, notice: null });
+  const [account, setAccount] = useState(null);
+
+  const refresh = useCallback(async () => {
+    if (!getToken()) return setState((s) => ({ ...s, status: "out", me: null }));
+    try {
+      const me = await api("/api/me");
+      setState({ status: "in", me, notice: null });
+    } catch (e) {
+      setState({ status: "out", me: null, notice: e.message });
+    }
+  }, []);
+
+  useEffect(() => {
+    refresh();
+    const onUnauthorized = () => setState({ status: "out", me: null, notice: "세션이 끝났습니다. 자격이 바뀌었거나 DID 키가 교체됐을 수 있습니다. 다시 로그인하세요." });
+    window.addEventListener("evidentia:unauthorized", onUnauthorized);
+    return () => window.removeEventListener("evidentia:unauthorized", onUnauthorized);
+  }, [refresh]);
+
+  useEffect(() => {
+    if (!hasWallet()) return;
+    const onAccounts = (accs) => setAccount(accs?.[0] ? ethers.getAddress(accs[0]) : null);
+    window.ethereum.request({ method: "eth_accounts" }).then(onAccounts).catch(() => {});
+    window.ethereum.on?.("accountsChanged", onAccounts);
+    return () => window.ethereum.removeListener?.("accountsChanged", onAccounts);
+  }, []);
+
+  const value = useMemo(() => {
+    const me = state.me;
+    const roles = new Set(me?.roles || []);
+    return {
+      ...state,
+      account,
+      keyMismatch: !!(me && account && account !== me.signer),
+      hasRole: (...rs) => rs.some((r) => roles.has(r)),
+      refresh,
+      setMe: (me) => setState({ status: "in", me, notice: null }),
+      logout: async (notice = null) => {
+        await apiLogout();
+        setState({ status: "out", me: null, notice });
+      },
+      /// 이 사건·역할에 쓸 수 있는 자격 (로그인 때 제시했고 지금도 유효한 것)
+      credentialFor: (caseId, role) => {
+        if (!me) return null;
+        const ok = me.credentials.find((c) => c.valid && c.caseId === caseId && c.role === role);
+        if (!ok) return null;
+        const vc = listVcs(me.did).find((v) => v.id === ok.id);
+        if (!vc) return null;
+        const { cred, signature } = fromVerifiableCredential(vc);
+        return { vc, cred, signature, info: ok };
+      },
+    };
+  }, [state, account, refresh]);
+
+  return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
+}
+
+export const useSession = () => useContext(SessionContext);

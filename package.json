@@ -1,5 +1,5 @@
 {
-  "name": "custody-chain",
+  "name": "evidentia",
   "version": "0.1.0",
   "private": true,
   "scripts": {
@@ -8,8 +8,8 @@
     "besu:generate": "node besu/generate.js",
     "besu:up": "docker compose -f besu/docker-compose.yml up -d && node besu/wait-ready.js",
     "besu:down": "docker compose -f besu/docker-compose.yml down",
-    "besu:reset": "docker compose -f besu/docker-compose.yml down -v && rm -rf ignition/deployments/chain-20261 && docker compose -f besu/docker-compose.yml up -d && node besu/wait-ready.js",
-    "deploy:besu": "HARDHAT_IGNITION_CONFIRM_DEPLOYMENT=false hardhat ignition deploy ignition/modules/Custody.js --network besu && node scripts/sync-web-env.js 20261 http://127.0.0.1:8545",
+    "besu:reset": "docker compose -f besu/docker-compose.yml down -v && rm -rf ignition/deployments/chain-20261 gateway/data && docker compose -f besu/docker-compose.yml up -d && node besu/wait-ready.js",
+    "deploy:besu": "HARDHAT_IGNITION_CONFIRM_DEPLOYMENT=false hardhat ignition deploy ignition/modules/Evidentia.js --network besu && node scripts/sync-web-env.js 20261 http://localhost:4000",
     "demo:setup": "hardhat run scripts/demo-setup.js --network besu",
     "demo:transfer": "hardhat run scripts/demo-transfer.js --network besu",
     "demo:check": "node scripts/check-history.js",
