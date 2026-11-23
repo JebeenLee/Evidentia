@@ -2,14 +2,13 @@
 // 사용:
 //   node storage/client.js <서버URL> <키 이름> upload <증거 id> <파일>
 //   node storage/client.js <서버URL> <키 이름> download <증거 id> <저장 경로>
-// 키 이름은 루트 .env의 DEMO_*_KEY (예: DEMO_HANDLER_A_KEY)
+// 키 이름은 루트 .env의 DEMO_*_KEY (예: DEMO_HANDLER_A_KEY). DID_FOR=did:ethr:… 로 다른 DID로 로그인할 수 있다.
 const fs = require("fs");
 const path = require("path");
 const { ethers } = require("ethers");
 const { formatMessage } = require("./siwe");
-require("dotenv").config({ path: path.join(__dirname, "..", ".env"), quiet: true });
 
-async function login(server, wallet) {
+async function login(server, wallet, did) {
   const n = await (await fetch(`${server}/auth/nonce`)).json();
   const now = new Date();
   const message = formatMessage({
@@ -21,18 +20,20 @@ async function login(server, wallet) {
     nonce: n.nonce,
     issuedAt: now.toISOString(),
     expirationTime: new Date(now.getTime() + 5 * 60 * 1000).toISOString(),
+    resources: did ? [did] : [],
   });
   const signature = await wallet.signMessage(message);
   const r = await fetch(`${server}/auth/login`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ message, signature }) });
   const body = await r.json();
-  if (!r.ok) throw new Error(body.error);
+  if (!r.ok) throw Object.assign(new Error(body.error), { status: r.status });
   return { token: body.token, message, signature };
 }
 
 async function main() {
+  require("dotenv").config({ path: path.join(__dirname, "..", ".env"), quiet: true });
   const [server, keyName, cmd, id, file] = process.argv.slice(2);
   const wallet = new ethers.Wallet(process.env[keyName]);
-  const { token } = await login(server, wallet);
+  const { token } = await login(server, wallet, process.env.DID_FOR);
   const headers = { Authorization: `Bearer ${token}` };
   if (cmd === "upload") {
     const r = await fetch(`${server}/files/${id}`, { method: "POST", headers: { ...headers, "Content-Type": "application/octet-stream" }, body: fs.readFileSync(file) });

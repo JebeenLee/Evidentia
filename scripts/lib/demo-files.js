@@ -1,12 +1,13 @@
-// 시연용 자격 JSON과 증거 파일을 읽는다.
+// demo:setup이 만든 시연용 자격(VC)과 증거 파일을 읽는다.
 const fs = require("fs");
 const path = require("path");
 const { ROOT } = require("./deployment");
+const E = require("./evidentia");
 
 function loadCredential(name) {
-  const json = JSON.parse(fs.readFileSync(path.join(ROOT, "demo", "credentials", `${name}.json`), "utf8"));
-  const c = json.credential;
-  return { json, cred: { holder: c.holder, caseId: c.caseId, role: c.role, validUntil: BigInt(c.validUntil) }, sig: json.signature };
+  const vc = JSON.parse(fs.readFileSync(path.join(ROOT, "demo", "credentials", `${name}.json`), "utf8"));
+  const { cred, signature } = E.fromVerifiableCredential(vc);
+  return { vc, cred, sig: signature };
 }
 
 function loadEvidence(name = "disk-image.img") {

@@ -1,49 +1,55 @@
 # CLAUDE.md
 
-DID 기반 디지털 증거 보관 및 인계 이력 검증 서비스 (블록체인 수업 학기 프로젝트). 전체 명세는 `SPEC.md`이고, 이 파일은 요약이다. 충돌하면 `SPEC.md`가 우선한다.
+Evidentia: DID 기반 디지털 증거 보관 및 인계 이력 검증 서비스 (블록체인 수업 학기 프로젝트). 전체 명세는 `SPEC.md`이고(15번 "개정 1"이 최신), 이 파일은 요약이다. 충돌하면 `SPEC.md`가 우선한다.
 
 ## 프로젝트 구조
 
 ```
-contracts/Custody.sol      # 컨트랙트 하나. EIP712("CustodyChain", "1")
-test/                      # Hardhat 테스트 (SPEC 10번)
-ignition/modules/          # Ignition 배포 모듈
-scripts/                   # 시연 준비 스크립트 (발급자 등록, 시연용 자격 JSON)
-besu/                      # Besu QBFT 네트워크 (docker-compose, 제네시스)
-web/                       # Vite + React(JS) + ethers v6 + MetaMask
-storage/                   # (선택) 기관별 저장소 서버
-reference/                 # (있으면) 이전 스케치. 명세가 우선
+contracts/Evidentia.sol    # 컨트랙트. EIP712("Evidentia", "1"). 신원은 did:ethr(ERC-1056 레지스트리)
+contracts/did/             # ethr-did-registry 2.0.0 소스를 그대로 컴파일
+test/Evidentia.test.js     # Hardhat 테스트 (SPEC 10번 + 개정 1)
+ignition/modules/Evidentia.js  # DID 레지스트리 → Evidentia 배포
+scripts/                   # 시연 준비·실행·확인. 공통 규칙은 scripts/lib/evidentia.js (web/src/lib/evidentia.js와 같이 고친다)
+besu/                      # Besu QBFT 네트워크 (docker-compose, 제네시스, 시연 키, 허용 목록)
+gateway/                   # 게이트웨이(ESM): DID 로그인·VP, 사건별 조회 API, RPC 방화벽 /rpc, 요청함
+web/                       # Vite + React(JS) + react-router + ethers v6 + MetaMask. 게이트웨이만 부른다
+storage/                   # (선택) 기관별 저장소 서버 (DID 로그인)
+tools/e2e/                 # Playwright 화면 테스트 (evidentia.mjs)
 hardhat.config.js          # CommonJS (require / module.exports)
 ```
 
 ## 기술 스택 (바꾸지 않는다)
 
 - Node.js 24 LTS (Homebrew `node@24`). Hardhat 2는 ^20/^22/^24만 지원. 다운그레이드 금지, 26으로 올리지 않는다
-- Solidity 0.8.28, OpenZeppelin Contracts 5.x (`EIP712`, `ECDSA`)
+- Solidity 0.8.28, OpenZeppelin Contracts 5.x (`EIP712`, `ECDSA`), `ethr-did-registry` 2.0.0
 - Hardhat 2.x + `@nomicfoundation/hardhat-toolbox` + Ignition, `evmVersion: 'cancun'`, `hardfork: 'cancun'`
-- 웹: Vite 8 + React 19(JavaScript) + ethers 6.17 + MetaMask (`new ethers.BrowserProvider(window.ethereum)`). 읽기는 VITE_RPC_URL provider, 지갑은 쓰기에만
+- 게이트웨이·저장소: Express 5, ethers 6.17, `ethr-did-resolver` 14 + `did-resolver` 6 (게이트웨이)
+- 웹: Vite 8 + React 19(JavaScript) + react-router 8 + ethers 6.17 + MetaMask. 조회는 게이트웨이 API, 지갑은 서명·트랜잭션에만. MetaMask RPC는 게이트웨이 `/rpc`
 - 체인: 개발 Hardhat 로컬, 시연 Besu QBFT(체인 ID 20261), 예비 Sepolia
 
 ## 자주 쓰는 명령
 
 ```
-npm install
+npm install && npm run gateway:install && npm --prefix web install
 npm test                                     # npx hardhat test
 npm run besu:generate                        # 최초 1회: 노드 키·제네시스·시연용 키(.env) 생성
-npm run besu:up | besu:down | besu:reset     # reset은 체인 데이터와 chain-20261 배포 기록 삭제
-npm run deploy:besu                          # Ignition 배포 + web/.env 반영
-npm run demo:setup                           # 발급자 등록, demo/credentials/*.json, demo/evidence/*
-npm run demo:transfer                        # 시나리오 1을 스크립트로 실행
-npm run demo:check                           # 노드 4개의 이력 비교
+npm run besu:up | besu:down | besu:reset     # reset은 체인 데이터, chain-20261 배포 기록, gateway/data 삭제
+npm run deploy:besu                          # Ignition 배포 + web/.env 반영 (그 뒤 게이트웨이를 다시 켠다)
+npm run gateway                              # http://localhost:4000 (/rpc는 MetaMask용)
+npm run demo:setup                           # 발급 기관 등록, demo/credentials/*.json(VC), demo/evidence/*, 요청함 전달
+npm run demo:transfer | demo:check           # 시나리오 1 스크립트 / 노드 4개 이력 비교
+npm run gateway:check | storage:check        # 확인 스크립트 (새 지갑으로 하므로 반복 가능)
 cd web && npm run dev                        # http://localhost:5173 (ABI는 ../artifacts에서 import)
-npm run storage:a | storage:b | storage:check   # (선택) 기관별 저장소 서버 4001/4002
+node tools/e2e/evidentia.mjs .               # 화면 전체 테스트 (새 체인 + demo:setup 뒤)
+npm run storage:a | storage:b                # (선택) 기관별 저장소 서버 4001/4002
 npm run besu:allowlist:on | off | check      # (선택) Besu 계정 허용 목록 (기본 꺼짐)
 ```
 
 ## Besu 메모
 
 - 이미지 `hyperledger/besu:26.11.1` 고정. 기본 entrypoint는 하위 명령을 두 번 실행하므로 `operator` 명령은 `--entrypoint /opt/besu/bin/besu`로 돌린다.
-- 노드 `police`(8545, 부트노드), `prosecution`(8546), `court`(8547), `forensic-lab`(8548). 고정 IP 172.28.0.11~14.
+- 노드 `police`(8545, 부트노드), `prosecution`(8546), `court`(8547), `forensic-lab`(8548). 고정 IP 172.28.0.11~14. RPC 포트는 127.0.0.1에만 연다.
+- compose 프로젝트 이름은 `custody-besu`로 둔다 (바꾸면 기존 컨테이너·볼륨과 따로 떠서 포트가 겹친다).
 - `--rpc-max-logs-range=0`(기본 5000이면 이력 조회가 막힘). Ignition 비대화 배포는 `HARDHAT_IGNITION_CONFIRM_DEPLOYMENT=false`.
 
 ## 작업 규칙 (SPEC 1번)

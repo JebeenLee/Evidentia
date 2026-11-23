@@ -22,10 +22,11 @@ const { ethers } = require("ethers");
     }
     // 목록 밖 계정이 컨트랙트 호출(트랜잭션)을 보내는 경우
     try {
-      const abi = require(path.join(ROOT, "artifacts/contracts/Custody.sol/Custody.json")).abi;
-      const addr = require(path.join(ROOT, "ignition/deployments/chain-20261/deployed_addresses.json"))["CustodyModule#Custody"];
+      const abi = require(path.join(ROOT, "artifacts/contracts/Evidentia.sol/Evidentia.json")).abi;
+      const addr = require(path.join(ROOT, "ignition/deployments/chain-20261/deployed_addresses.json"))["EvidentiaModule#Evidentia"];
       const c = new ethers.Contract(addr, abi, stranger);
-      await (await c.revokeOwnCredential({ holder: stranger.address, caseId: ethers.ZeroHash, role: 1, validUntil: 1 }, { gasLimit: 100000 })).wait();
+      const cred = { id: ethers.ZeroHash, issuer: stranger.address, subject: stranger.address, role: 1, caseId: ethers.ZeroHash, validFrom: 0, validUntil: 1 };
+      await (await c.revokeOwnCredential(cred, { gasLimit: 100000 })).wait();
       console.log(`[RPC ${port}] 목록 밖 계정의 컨트랙트 트랜잭션: 성공 (거부되지 않음!)`);
       results.push(false);
     } catch (e) {
