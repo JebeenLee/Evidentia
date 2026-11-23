@@ -1,0 +1,46 @@
+:root {
+  font-family: system-ui, -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+  color: #1d2330;
+  background: #f4f6f9;
+  line-height: 1.5;
+}
+body { margin: 0; }
+main { max-width: 1100px; margin: 0 auto; padding: 16px 20px 60px; }
+h1 { font-size: 1.4rem; margin: 8px 0 4px; }
+h2 { font-size: 1.2rem; margin: 20px 0 8px; }
+h3 { font-size: 1rem; margin: 0 0 10px; }
+header { border-bottom: 1px solid #d5dbe3; padding-bottom: 8px; }
+nav { display: flex; gap: 4px; margin-top: 10px; }
+.wallet { margin-top: 6px; }
+.card { background: #fff; border: 1px solid #d5dbe3; border-radius: 8px; padding: 14px 16px; margin: 12px 0; }
+.item { border-top: 1px dashed #d5dbe3; padding: 10px 0; }
+.row { display: flex; flex-wrap: wrap; gap: 12px; }
+.field { display: flex; flex-direction: column; margin-bottom: 10px; min-width: 220px; flex: 1; }
+.field label { font-size: 0.85rem; color: #4a5568; margin-bottom: 3px; }
+input, select { font: inherit; padding: 6px 8px; border: 1px solid #b9c2cf; border-radius: 5px; }
+button { font: inherit; padding: 6px 14px; border: 1px solid #2c5cc5; background: #2c5cc5; color: #fff; border-radius: 5px; cursor: pointer; }
+button:disabled { opacity: 0.45; cursor: not-allowed; }
+button.secondary, button.tab { background: #fff; color: #2c5cc5; }
+button.tab.active { background: #2c5cc5; color: #fff; }
+button.danger { background: #c53030; border-color: #c53030; }
+button.small { padding: 2px 8px; font-size: 0.85rem; }
+table { border-collapse: collapse; width: 100%; margin-top: 8px; font-size: 0.92rem; }
+th, td { text-align: left; vertical-align: top; padding: 6px 8px; border-bottom: 1px solid #e4e8ee; }
+th { color: #4a5568; font-weight: 600; white-space: nowrap; }
+tr.selected { background: #eef3ff; }
+code, .hash { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.82rem; word-break: break-all; }
+.addr code { background: #eef1f5; padding: 1px 4px; border-radius: 3px; }
+.tag { margin-left: 6px; background: #e6f0ff; color: #1c3f94; padding: 1px 6px; border-radius: 10px; font-size: 0.8rem; }
+.muted { color: #6b7686; font-size: 0.9rem; }
+.status { padding: 6px 10px; border-radius: 5px; background: #f0f3f7; }
+.status.ok, .good { color: #1f7a3a; }
+.status.ok { background: #e7f6ec; }
+.status.err, .bad { color: #b42318; }
+.status.err { background: #fdecea; }
+.warn { color: #a15c00; }
+.badge { display: inline-block; background: #b42318; color: #fff; border-radius: 4px; padding: 0 6px; margin: 0 4px; font-size: 0.82rem; }
+.badge.neutral { background: #6b7686; }
+.badge.ok { background: #1f7a3a; }
+.badge.warnb { background: #a15c00; }
+.sub { border-top: 1px dashed #d5dbe3; margin: 10px 0; padding-top: 8px; }
+h4 { font-size: 0.95rem; margin: 0 0 6px; }

@@ -1,0 +1,26 @@
+[
+  {
+    "name": "police",
+    "validator": "0x067edc63b4a911142f90c51a56b07612e6581781",
+    "ip": "172.28.0.11",
+    "enode": "enode://796a572b8ce71fdf91d17a8ca609c6c06a0e5cf3b32d45c88bfe47765f5e5579ddc7ab30c1ae40e3d4e859aa279d16a22c6c15c12770e87dfe4b315fea5215e0@172.28.0.11:30303"
+  },
+  {
+    "name": "prosecution",
+    "validator": "0x4b5e2011dca36c0e3e86f88234560b9383d7b7ae",
+    "ip": "172.28.0.12",
+    "enode": "enode://1d17b7f9faf95c1d53aaa4d9e5f1a190398ae305a5413e8c22b2b74884ec3a4ec68199c574eea16b3c9601c69916c76e9abd1bd9f2db10173fa387a49a78050d@172.28.0.12:30303"
+  },
+  {
+    "name": "court",
+    "validator": "0x7abef83ba30cde335c30b8920c62b57997c9bc65",
+    "ip": "172.28.0.13",
+    "enode": "enode://fc6e852ea3317f129c05987f0a19219d7962e99b944001abae44e39fb2777a503e6138f2b94d243bcddcd93bf0689e4d6d391e10ad48e15646fb306508885881@172.28.0.13:30303"
+  },
+  {
+    "name": "forensic-lab",
+    "validator": "0xa943852f73b3dd397caa0396322637789fd1ea80",
+    "ip": "172.28.0.14",
+    "enode": "enode://933fe9e5a4f25b499283afcc1d0528d970e4a0612341fb87a0d38e4e4887a99737c117c72edf2df3ce72cb6c7157419e39ecf794d5bc042580ac0260c814cdf8@172.28.0.14:30303"
+  }
+]

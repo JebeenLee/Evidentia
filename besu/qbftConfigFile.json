@@ -1,0 +1,54 @@
+{
+  "genesis": {
+    "config": {
+      "chainId": 20261,
+      "berlinBlock": 0,
+      "londonBlock": 0,
+      "shanghaiTime": 0,
+      "cancunTime": 0,
+      "qbft": {
+        "blockperiodseconds": 2,
+        "epochlength": 30000,
+        "requesttimeoutseconds": 4
+      }
+    },
+    "nonce": "0x0",
+    "timestamp": "0x0",
+    "gasLimit": "0x1c9c380",
+    "difficulty": "0x1",
+    "mixHash": "0x63746963616c2062797a616e74696e65206661756c7420746f6c6572616e6365",
+    "coinbase": "0x0000000000000000000000000000000000000000",
+    "alloc": {
+      "e05b5dbe952b410a0931fdbacdb3d63d772e010a": {
+        "comment": "운영자 (수사기관, 컨트랙트 owner)",
+        "balance": "1000000000000000000000000"
+      },
+      "d728cf0042b03f4ca4d085764a048df38d9c4949": {
+        "comment": "발급자: 포렌식 업체 A",
+        "balance": "1000000000000000000000000"
+      },
+      "e94d14620492f35d1ed2a27128a25104eed51077": {
+        "comment": "발급자: 수사기관 B",
+        "balance": "1000000000000000000000000"
+      },
+      "1a1d3cd2b2420187189d0ad0528a873f6b678fe0": {
+        "comment": "취급자: 업체 A의 분석가",
+        "balance": "1000000000000000000000000"
+      },
+      "d4d9954fa65795eb0afedebfd35f16be9ee09904": {
+        "comment": "취급자: 수사기관 B의 담당자",
+        "balance": "1000000000000000000000000"
+      },
+      "a87ecf729a4ac9bc253c12a351d371246d0a46a1": {
+        "comment": "참관인: 피해 기업 담당자",
+        "balance": "1000000000000000000000000"
+      }
+    }
+  },
+  "blockchain": {
+    "nodes": {
+      "generate": true,
+      "count": 4
+    }
+  }
+}

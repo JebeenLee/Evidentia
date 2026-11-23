@@ -1,0 +1,16 @@
+{
+  "name": "evidentia-e2e",
+  "version": "1.0.0",
+  "description": "웹 화면 테스트 (Playwright 헤드리스 + 테스트용 EIP-1193 지갑). 사용: node <파일>.mjs <프로젝트 경로>",
+  "scripts": {},
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "dependencies": {
+    "dotenv": "^18.0.10",
+    "ethers": "^6.17.0",
+    "playwright": "^1.65.1"
+  },
+  "private": true
+}

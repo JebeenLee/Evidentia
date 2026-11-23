@@ -1,0 +1,29 @@
+node_modules/
+artifacts/
+cache/
+coverage/
+typechain-types/
+.DS_Store
+
+# 비밀값과 환경 설정
+.env
+.env.*
+!.env.example
+web/.env
+besu/.env
+
+# Besu 노드 키(검증자 개인키)와 임시 생성 폴더
+besu/nodes/
+besu/.gen-*/
+
+# 체인마다 달라지는 배포 기록과 시연 산출물
+ignition/deployments/chain-31337/
+ignition/deployments/chain-20261/
+demo/
+
+# 기관별 저장소에 올린 파일
+storage/data/
+besu/permissions_config.toml
+
+# 화면 테스트 결과(스크린샷, 내려받은 자격 JSON)
+tools/e2e/out/

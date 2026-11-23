@@ -1,0 +1,34 @@
+{
+  "name": "custody-chain",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "compile": "hardhat compile",
+    "test": "hardhat test",
+    "besu:generate": "node besu/generate.js",
+    "besu:up": "docker compose -f besu/docker-compose.yml up -d && node besu/wait-ready.js",
+    "besu:down": "docker compose -f besu/docker-compose.yml down",
+    "besu:reset": "docker compose -f besu/docker-compose.yml down -v && rm -rf ignition/deployments/chain-20261 && docker compose -f besu/docker-compose.yml up -d && node besu/wait-ready.js",
+    "deploy:besu": "HARDHAT_IGNITION_CONFIRM_DEPLOYMENT=false hardhat ignition deploy ignition/modules/Custody.js --network besu && node scripts/sync-web-env.js 20261 http://127.0.0.1:8545",
+    "demo:setup": "hardhat run scripts/demo-setup.js --network besu",
+    "demo:transfer": "hardhat run scripts/demo-transfer.js --network besu",
+    "demo:check": "node scripts/check-history.js",
+    "besu:wait": "node besu/wait-ready.js",
+    "storage:install": "npm --prefix storage install",
+    "storage:a": "PORT=4001 ORG_NAME=\"포렌식 업체 A\" STORAGE_DIR=storage/data/org-a node storage/server.js",
+    "storage:b": "PORT=4002 ORG_NAME=\"수사기관 B\" STORAGE_DIR=storage/data/org-b node storage/server.js",
+    "storage:check": "node storage/check.js",
+    "besu:allowlist": "node besu/allowlist.js",
+    "besu:allowlist:on": "node besu/allowlist.js && ALLOWLIST=true docker compose -f besu/docker-compose.yml up -d && node besu/wait-ready.js",
+    "besu:allowlist:off": "ALLOWLIST=false docker compose -f besu/docker-compose.yml up -d && node besu/wait-ready.js",
+    "besu:allowlist:check": "node besu/allowlist-check.js"
+  },
+  "devDependencies": {
+    "@nomicfoundation/hardhat-toolbox": "^6.1.2",
+    "hardhat": "^2.29.2"
+  },
+  "dependencies": {
+    "@openzeppelin/contracts": "^5.6.1",
+    "dotenv": "^18.0.10"
+  }
+}
