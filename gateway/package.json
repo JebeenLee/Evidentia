@@ -1,0 +1,19 @@
+{
+  "name": "evidentia-gateway",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Evidentia 게이트웨이: DID 로그인, 자격 제시(VP) 검증, 사건별 조회 API, RPC 방화벽, 요청함",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "dependencies": {
+    "did-resolver": "6.0.0",
+    "ethers": "6.17.0",
+    "ethr-did-resolver": "14.1.4",
+    "express": "5.3.0"
+  }
+}

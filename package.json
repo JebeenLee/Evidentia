@@ -21,7 +21,10 @@
     "besu:allowlist": "node besu/allowlist.js",
     "besu:allowlist:on": "node besu/allowlist.js && ALLOWLIST=true docker compose -f besu/docker-compose.yml up -d && node besu/wait-ready.js",
     "besu:allowlist:off": "ALLOWLIST=false docker compose -f besu/docker-compose.yml up -d && node besu/wait-ready.js",
-    "besu:allowlist:check": "node besu/allowlist-check.js"
+    "besu:allowlist:check": "node besu/allowlist-check.js",
+    "gateway:install": "npm --prefix gateway install",
+    "gateway": "node gateway/server.js",
+    "gateway:check": "node gateway/check.js"
   },
   "devDependencies": {
     "@nomicfoundation/hardhat-toolbox": "^6.1.2",

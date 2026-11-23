@@ -21,32 +21,33 @@ x-besu: &besu
     BESU_PERMISSIONS_ACCOUNTS_CONFIG_FILE_ENABLED: "${ALLOWLIST:-false}"
     BESU_PERMISSIONS_ACCOUNTS_CONFIG_FILE: /config/permissions_config.toml
 
+# 노드 RPC는 기관 내부망 전용이라는 가정이라 이 컴퓨터(127.0.0.1)에만 연다. 외부(MetaMask)는 게이트웨이의 /rpc를 쓴다.
 services:
   police:
     <<: *besu
     command: ["--p2p-host=172.28.0.11"]
-    ports: ["8545:8545"]
+    ports: ["127.0.0.1:8545:8545"]
     volumes: ["./genesis.json:/config/genesis.json:ro", "./permissions_config.toml:/config/permissions_config.toml", "./nodes/police:/keys:ro", "police-data:/data"]
     networks: { besu: { ipv4_address: 172.28.0.11 } }
 
   prosecution:
     <<: *besu
     command: ["--p2p-host=172.28.0.12", "--bootnodes=${BOOTNODE}"]
-    ports: ["8546:8545"]
+    ports: ["127.0.0.1:8546:8545"]
     volumes: ["./genesis.json:/config/genesis.json:ro", "./permissions_config.toml:/config/permissions_config.toml", "./nodes/prosecution:/keys:ro", "prosecution-data:/data"]
     networks: { besu: { ipv4_address: 172.28.0.12 } }
 
   court:
     <<: *besu
     command: ["--p2p-host=172.28.0.13", "--bootnodes=${BOOTNODE}"]
-    ports: ["8547:8545"]
+    ports: ["127.0.0.1:8547:8545"]
     volumes: ["./genesis.json:/config/genesis.json:ro", "./permissions_config.toml:/config/permissions_config.toml", "./nodes/court:/keys:ro", "court-data:/data"]
     networks: { besu: { ipv4_address: 172.28.0.13 } }
 
   forensic-lab:
     <<: *besu
     command: ["--p2p-host=172.28.0.14", "--bootnodes=${BOOTNODE}"]
-    ports: ["8548:8545"]
+    ports: ["127.0.0.1:8548:8545"]
     volumes: ["./genesis.json:/config/genesis.json:ro", "./permissions_config.toml:/config/permissions_config.toml", "./nodes/forensic-lab:/keys:ro", "forensic-lab-data:/data"]
     networks: { besu: { ipv4_address: 172.28.0.14 } }
 

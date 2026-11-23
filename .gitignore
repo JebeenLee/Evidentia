@@ -27,3 +27,6 @@ besu/permissions_config.toml
 
 # 화면 테스트 결과(스크린샷, 내려받은 자격 JSON)
 tools/e2e/out/
+
+# 게이트웨이 요청함 저장 파일
+gateway/data/
