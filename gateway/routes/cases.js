@@ -1,0 +1,52 @@
+// 사건과 증거 조회 (/api 아래, 로그인 필요). 유효한 자격이 있는 사건만 보여준다 (운영자는 전체)
+//   GET /api/cases                    내가 볼 수 있는 사건
+//   GET /api/cases/:caseId/evidence   사건의 증거 목록
+//   GET /api/evidence/:id             증거 상태와 이력 (권한이 없으면 404)
+//   GET /api/my-evidence              내가 보관 중이거나 인계 요청을 받은 증거
+import express from "express";
+import * as chain from "../lib/chain.js";
+import * as store from "../lib/store.js";
+import { fail, isBytes32 } from "../lib/http.js";
+import { casesOf, canSeeCase } from "../lib/session.js";
+
+const router = express.Router();
+
+router.get("/cases", async (req, res) => {
+  const ids = req.ctx.operator ? new Set([...(await chain.allCaseIds()), ...casesOf(req.ctx)]) : casesOf(req.ctx);
+  const out = [];
+  for (const caseId of ids) {
+    const list = await chain.caseEvidence(caseId);
+    out.push({
+      caseId,
+      name: store.caseName(caseId),
+      evidenceCount: list.length,
+      myRoles: req.ctx.credentials.filter((c) => c.valid && c.caseId === caseId).map((c) => c.role),
+    });
+  }
+  res.json(out);
+});
+
+router.get("/cases/:caseId/evidence", async (req, res) => {
+  const { caseId } = req.params;
+  if (!isBytes32(caseId)) return fail(res, 400, "사건 ID 형식이 아닙니다");
+  if (!canSeeCase(req.ctx, caseId)) return fail(res, 403, "이 사건의 자격이 없습니다");
+  res.json({ caseId, name: store.caseName(caseId), evidence: await chain.caseEvidence(caseId) });
+});
+
+router.get("/evidence/:id", async (req, res) => {
+  const { id } = req.params;
+  if (!isBytes32(id)) return fail(res, 400, "증거 ID 형식이 아닙니다");
+  const state = await chain.evidenceState(id);
+  // 권한이 없으면 있는지 없는지도 알려주지 않는다
+  const involved = state && (state.custodian === req.ctx.identity || state.pendingTo === req.ctx.identity);
+  if (!state || !(canSeeCase(req.ctx, state.caseId) || involved)) return fail(res, 404, "증거가 없거나 볼 권한이 없습니다");
+  res.json({ state: { ...state, caseName: store.caseName(state.caseId) }, history: await chain.readHistory(id) });
+});
+
+router.get("/my-evidence", async (req, res) => {
+  const { held, incoming } = await chain.evidenceFor(req.ctx.identity);
+  const named = (list) => list.map((s) => ({ ...s, caseName: store.caseName(s.caseId) }));
+  res.json({ held: named(held), incoming: named(incoming) });
+});
+
+export default router;

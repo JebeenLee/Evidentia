@@ -12,6 +12,8 @@ ignition/modules/Evidentia.js  # DID 레지스트리 → Evidentia 배포
 scripts/                   # 시연 준비·실행·확인. 공통 규칙은 scripts/lib/evidentia.js (web/src/lib/evidentia.js와 같이 고친다)
 besu/                      # Besu QBFT 네트워크 (docker-compose, 제네시스, 시연 키, 허용 목록)
 gateway/                   # 게이트웨이(ESM): DID 로그인·VP, 사건별 조회 API, RPC 방화벽 /rpc, 요청함
+  routes/                  #   엔드포인트별 라우터: rpc, auth, identity, cases, messages (server.js는 조립만)
+  lib/                     #   config, chain, session(세션·역할 확인), http(공통 미들웨어), siwe, rpc-firewall, store
 web/                       # Vite + React(JS) + react-router + ethers v6 + MetaMask. 게이트웨이만 부른다
 storage/                   # (선택) 기관별 저장소 서버 (DID 로그인)
 tools/e2e/                 # Playwright 화면 테스트 (evidentia.mjs)
