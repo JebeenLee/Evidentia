@@ -139,7 +139,8 @@ button.wide {
 }
 
 input,
-select {
+select,
+textarea {
   width: 100%;
   padding: 9px 11px;
   border: 1px solid var(--line);
@@ -149,7 +150,8 @@ select {
   color: var(--ink);
 }
 input:focus,
-select:focus {
+select:focus,
+textarea:focus {
   outline: 2px solid var(--brand-soft);
   border-color: var(--brand);
 }
@@ -748,4 +750,26 @@ ul.tasks li {
     grid-template-columns: 1fr;
     padding: 20px;
   }
+}
+
+textarea {
+  resize: vertical;
+  min-height: 72px;
+}
+.review-item {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 12px 14px;
+  margin-bottom: 10px;
+}
+.review-item p {
+  margin: 6px 0;
+}
+.review-item .reject-row {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+.review-item .reject-row input {
+  flex: 1;
 }

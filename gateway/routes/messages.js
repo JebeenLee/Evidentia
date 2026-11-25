@@ -1,6 +1,6 @@
 // 요청함 (/api 아래, 로그인 필요): 자격 전달, 참관 서명 요청·응답·거절
 //   GET  /api/messages            받은·보낸 메시지
-//   POST /api/messages            kind: credential | witness-request | witness-response | witness-decline
+//   POST /api/messages            kind: credential(applicationId를 주면 자격 신청 승인) | witness-request | witness-response | witness-decline
 //   POST /api/messages/:id/read   읽음 표시
 import express from "express";
 import { ethers } from "ethers";
@@ -30,9 +30,23 @@ async function sendCredential(me, payload, res) {
   if (!info.cred) return fail(res, 400, `자격 형식 오류: ${info.reason}`);
   if (info.cred.issuer !== me.identity) return fail(res, 403, "다른 기관이 발급한 자격은 보낼 수 없습니다");
   if (!info.ok) return fail(res, 400, `유효하지 않은 자격입니다 (${info.status})`);
+  // 자격 신청에 대한 발급이면 신청 내용과 같은지 확인하고 신청을 승인으로 닫는다
+  let application = null;
+  if (payload.applicationId) {
+    application = store.getApplication(payload.applicationId);
+    if (!application || application.kind !== "credential" || application.reviewer !== me.identity) return fail(res, 404, "검토할 자격 신청이 없습니다");
+    if (application.status !== "pending") return fail(res, 409, "이미 처리된 신청입니다");
+    const p = application.payload;
+    if (info.cred.subject !== application.applicant || info.cred.caseId !== p.caseId || info.cred.role !== E.ROLE_BY_NAME[p.role]) {
+      return fail(res, 400, "자격의 소유자·사건·역할이 신청 내용과 다릅니다");
+    }
+  }
   store.rememberCaseName(info.cred.caseId, info.caseName);
   const m = store.addMessage({ from: me.identity, to: info.cred.subject, kind: "credential", payload: { vc: payload.vc } });
-  log("자격 전달", me.did, "→", chain.didOf(info.cred.subject));
+  if (application) {
+    store.decideApplication(application.id, { status: "approved", decidedBy: me.identity, result: { vcId: payload.vc.id, messageId: m.id, validUntil: payload.vc.validUntil } });
+  }
+  log("자격 전달", me.did, "→", chain.didOf(info.cred.subject), application ? "(신청 승인)" : "");
   return res.json(m);
 }
 

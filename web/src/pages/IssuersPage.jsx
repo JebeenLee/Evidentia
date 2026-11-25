@@ -5,7 +5,8 @@ import { api } from "../lib/api";
 import { CHAIN_ID } from "../lib/config";
 import { parseDid, roleMask, ROLE } from "../lib/evidentia";
 import { evidentiaWith } from "../lib/wallet";
-import { ActionStatus, Badge, Card, Did, Empty, Field, Loadable, PageHeader, fmtTime, sendTx, useAction, useLoad } from "../components/ui";
+import { ActionStatus, Alert, Badge, Card, Did, Empty, Field, Loadable, PageHeader, fmtTime, sendTx, useAction, useLoad } from "../components/ui";
+import { ReviewItem } from "../components/applications";
 
 const ROLES = [
   ["handler", ROLE.HANDLER, "취급자"],
@@ -44,6 +45,8 @@ export default function IssuersPage() {
   const [name, setName] = useState("");
   const [roles, setRoles] = useState(["handler"]);
   const [editing, setEditing] = useState(null);
+  const apps = useLoad(() => api("/api/applications"), []);
+  const [fromApp, setFromApp] = useState(null);
 
   let addr = null;
   let addrError = null;
@@ -58,13 +61,38 @@ export default function IssuersPage() {
       const ev = await evidentiaWith(s.me.signer);
       const msg = await sendTx(fn(ev), report);
       await issuers.reload(true);
+      await apps.reload(true);
       return msg;
+    });
+
+  function acceptApplication(a) {
+    setTarget(a.applicantDid);
+    setName(a.payload.name);
+    setRoles(a.payload.roles);
+    setFromApp(a);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  const register = () =>
+    run("발급 기관 등록", (ev) => ev.registerIssuer(addr, name.trim(), maskOf(roles))).then((r) => {
+      if (!r) return;
+      setFromApp(null);
+      setTarget("");
+      setName("");
     });
 
   return (
     <>
       <PageHeader title="발급 기관 관리" description="자격을 발급할 수 있는 기관(DID)과, 기관마다 발급할 수 있는 역할을 정합니다. 운영자 DID의 키만 할 수 있습니다." />
-      <Card title="발급 기관 등록">
+      <Card title="발급 기관 등록" subtitle="신청을 수락하면 신청 내용이 채워집니다. 체인에 등록되면 신청이 승인으로 바뀝니다">
+        {fromApp && (
+          <Alert tone="info" title={`${fromApp.payload.name}의 신청 내용으로 채웠습니다`}>
+            연락처 {fromApp.payload.contact} · 서류 확인이 끝났으면 역할을 조정한 뒤 등록하세요.{" "}
+            <button className="link" onClick={() => setFromApp(null)}>
+              취소
+            </button>
+          </Alert>
+        )}
         <div className="grid two">
           <Field label="기관 DID 또는 주소" error={addrError}>
             <input value={target} onChange={(e) => setTarget(e.target.value)} placeholder={`did:ethr:0x${CHAIN_ID.toString(16)}:0x…`} />
@@ -79,11 +107,31 @@ export default function IssuersPage() {
         <button
           className="primary"
           disabled={!addr || !name.trim() || !roles.length || action.busy}
-          onClick={() => run("발급 기관 등록", (ev) => ev.registerIssuer(addr, name.trim(), maskOf(roles)))}
+          onClick={register}
         >
           등록
         </button>
         <ActionStatus status={action.status} />
+      </Card>
+
+      <Card title="기관 등록 신청" subtitle="기관이 화면에서 보낸 신청입니다. 실제 기관인지는 서류로 따로 확인하세요">
+        <Loadable state={apps}>
+          {({ toReview }) => {
+            const pending = toReview.filter((a) => a.status === "pending");
+            const done = toReview.filter((a) => a.status !== "pending").slice(0, 5);
+            return (
+              <>
+                {pending.length === 0 ? <Empty>대기 중인 신청이 없습니다.</Empty> : pending.map((a) => <ReviewItem key={a.id} a={a} acceptLabel="검토해 등록" onAccept={acceptApplication} onChanged={() => apps.reload(true)} busy={action.busy} />)}
+                {done.length > 0 && (
+                  <details>
+                    <summary className="muted small">최근 처리한 신청 {done.length}건</summary>
+                    {done.map((a) => <ReviewItem key={a.id} a={a} onChanged={() => apps.reload(true)} />)}
+                  </details>
+                )}
+              </>
+            );
+          }}
+        </Loadable>
       </Card>
 
       <Card title="등록된 발급 기관">

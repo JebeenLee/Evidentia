@@ -1,4 +1,4 @@
-// Evidentia 웹 화면을 처음부터 끝까지 수행한다 (C단계 완료 기준: 시나리오 1~4).
+// Evidentia 웹 화면을 처음부터 끝까지 수행한다 (C단계 완료 기준: 시나리오 1~4, E단계: 신청·승인).
 // MetaMask 대신 사람마다 테스트용 EIP-1193 지갑(shim)을 넣은 브라우저 컨텍스트를 쓴다. 지갑의 RPC는 게이트웨이 /rpc다.
 // 준비: besu:reset → deploy:besu → gateway 실행 → demo:setup → web dev(5173)
 // 사용: node tools/e2e/evidentia.mjs <프로젝트 경로>
@@ -163,6 +163,7 @@ try {
   const witness = await actor("참관인", env.DEMO_WITNESS_KEY);
   const viewer = await actor("조회자(검사)", env.DEMO_VIEWER_KEY);
   const outsider = await actor("외부인", ethers.Wallet.createRandom().privateKey);
+  const newOrg = await actor("신규 기관", ethers.Wallet.createRandom().privateKey);
 
   log("\n[1] 운영자: 발급 기관 목록");
   assert((await login(operator)).includes("운영자"), "운영자 역할로 로그인");
@@ -171,22 +172,40 @@ try {
   assert((await operator.page.locator("tbody tr").count()) === 2, "등록된 발급 기관 2곳이 보임");
   await snap(operator.page, "operator-issuers");
 
-  log("\n[2] 발급 기관 A: 화면에서 자격 발급");
-  assert((await login(issuerA)).includes("발급 기관"), "발급 기관 역할로 로그인");
-  await go(issuerA, "/issue");
-  await field(issuerA.page, "받을 사람의 DID").locator("input").fill(analyst.did);
-  await field(issuerA.page, "사건 이름").locator("input").click();
-  await issuerA.page.getByText("DID 확인됨").waitFor();
-  await field(issuerA.page, "사건 이름").locator("input").fill(CASE);
-  await issuerA.page.getByRole("button", { name: "서명하고 보내기" }).click();
-  await expectAction(issuerA.page, "자격 발급");
-  await snap(issuerA.page, "issuer-issued");
-
-  log("\n[3] 분석가: 자격을 지갑에 담고 다시 로그인");
+  log("\n[2] 분석가: 역할 없이 로그인해 발급 기관 A에 자격 신청");
   assert((await login(analyst)).join() === "역할 없음", "자격 없이 로그인하면 역할 없음");
   await go(analyst, "/register");
   await analyst.page.getByText("이 화면을 볼 자격이 없습니다").waitFor();
   log("  ✔ 자격이 없으면 증거 등록 화면이 막힘");
+  await go(analyst, "/apply");
+  await field(analyst.page, "발급 기관").locator("select").selectOption({ label: "포렌식 업체 A" });
+  await field(analyst.page, "사건 이름").locator("input").fill(CASE);
+  await field(analyst.page, "이름·소속").locator("input").fill("김분석 (포렌식 업체 A 분석팀)");
+  await field(analyst.page, "신청 사유").locator("textarea").first().fill("사건-2026-001 디스크 이미지 수집·분석 담당");
+  await analyst.page.getByRole("button", { name: "자격 신청 보내기" }).click();
+  await expectAction(analyst.page, "자격 신청");
+  await analyst.page.locator(".review-item", { hasText: "취급자 자격" }).locator(".badge", { hasText: "대기" }).waitFor();
+  log("  ✔ 내 신청 내역에 '대기'");
+  await snap(analyst.page, "analyst-applied");
+
+  log("\n[3] 발급 기관 A: 신청을 검토해 발급");
+  assert((await login(issuerA)).includes("발급 기관"), "발급 기관 역할로 로그인");
+  await issuerA.page.getByText("검토할 신청 1건").waitFor();
+  log("  ✔ 대시보드에 '검토할 신청 1건'");
+  await go(issuerA, "/issue");
+  await issuerA.page.getByRole("button", { name: "검토해 발급" }).click();
+  await issuerA.page.getByText("DID 확인됨").waitFor();
+  assert((await field(issuerA.page, "받을 사람의 DID").locator("input").inputValue()) === analyst.did, "신청자 DID가 발급 폼에 채워짐");
+  assert((await field(issuerA.page, "사건 이름").locator("input").inputValue()) === CASE, "사건 이름이 발급 폼에 채워짐");
+  await issuerA.page.getByRole("button", { name: "서명하고 보내기" }).click();
+  await expectAction(issuerA.page, "자격 발급");
+  await issuerA.page.getByText("신청을 승인하고").waitFor();
+  await snap(issuerA.page, "issuer-issued");
+
+  log("\n[3-1] 분석가: 승인 확인, 자격을 지갑에 담고 다시 로그인");
+  await analyst.page.reload(); // 같은 주소라 새로 불러오지 않으므로 다시 읽는다
+  await analyst.page.locator(".review-item", { hasText: "취급자 자격" }).locator(".badge", { hasText: "승인" }).waitFor();
+  log("  ✔ 내 신청 내역이 '승인'");
   assert((await acceptCredentials(analyst)).includes("취급자"), "자격을 제시하면 취급자 역할");
   await snap(analyst.page, "analyst-dashboard");
 
@@ -271,7 +290,7 @@ try {
   log("\n[11] 발급 기관 A: 분석가 자격 폐기 (시나리오 3)");
   await go(issuerA, "/issue");
   await issuerA.page.locator(".vc-list li").first().waitFor();
-  // A가 분석가에게 발급한 자격(시연 준비분과 화면에서 발급한 것)을 모두 폐기한다
+  // A가 분석가에게 발급한 자격(신청을 수락해 화면에서 발급한 것)을 폐기한다
   issuerA.page.on("dialog", (d) => d.accept());
   let revoked = 0;
   while ((await issuerA.page.getByRole("button", { name: "폐기", exact: true }).count()) > 0) {
@@ -280,7 +299,7 @@ try {
     revoked += 1;
     await issuerA.page.waitForTimeout(500);
   }
-  assert(revoked === 2, `발급 기관 A가 분석가 자격 ${revoked}개 폐기`);
+  assert(revoked === 1, `발급 기관 A가 분석가 자격 ${revoked}개 폐기 (신청으로 받은 자격)`);
 
   log("\n[12] 조회자: 이력 확인");
   await viewer.page.goto(evidenceUrl);
@@ -311,6 +330,51 @@ try {
   await outsider.page.getByText("이 화면을 볼 자격이 없습니다").waitFor();
   log("  ✔ 사건 조회 메뉴도 막힘");
   await snap(outsider.page, "outsider-denied");
+
+  log("\n[15] 신규 기관: 운영자에게 기관 등록 신청 → 거절 → 다시 신청 → 등록");
+  const applyOrg = async (reason) => {
+    await go(newOrg, "/apply");
+    await field(newOrg.page, "기관 이름").locator("input").fill("포렌식 업체 C");
+    await field(newOrg.page, "연락처").locator("input").fill("담당자 박담당, lab-c@example.test");
+    await newOrg.page.locator(".card", { hasText: "기관 등록 신청" }).locator("label.check", { hasText: "참관인" }).locator("input").check();
+    await newOrg.page.locator(".card", { hasText: "기관 등록 신청" }).locator("textarea").fill(reason);
+    await newOrg.page.getByRole("button", { name: "기관 등록 신청 보내기" }).click();
+    await expectAction(newOrg.page, "기관 등록 신청");
+  };
+  await login(newOrg);
+  await applyOrg("디지털 포렌식 분석 업무 수행");
+  await go(operator, "/");
+  await operator.page.getByText("검토할 신청 1건").waitFor();
+  await go(operator, "/admin/issuers");
+  const reviewCard = operator.page.locator(".card", { hasText: "기관 등록 신청" });
+  await reviewCard.getByRole("button", { name: "거절", exact: true }).click();
+  await reviewCard.getByLabel("거절 사유").fill("사업자 등록 서류 미제출");
+  await reviewCard.getByRole("button", { name: "거절 확정" }).click();
+  await reviewCard.getByText("대기 중인 신청이 없습니다").waitFor();
+  log("  ✔ 운영자가 사유를 적어 거절");
+  await newOrg.page.reload();
+  await newOrg.page.getByText("거절 사유: 사업자 등록 서류 미제출").waitFor();
+  log("  ✔ 신청한 기관 화면에 거절 사유가 보임");
+  await applyOrg("디지털 포렌식 분석 업무 수행, 사업자 등록 서류 이메일로 제출함");
+  await operator.page.reload();
+  await reviewCard.getByRole("button", { name: "검토해 등록" }).click();
+  assert((await field(operator.page, "기관 DID 또는 주소").locator("input").inputValue()) === newOrg.did, "신청한 DID가 등록 폼에 채워짐");
+  await operator.page.locator(".card", { hasText: "발급 기관 등록" }).locator("label.check", { hasText: "참관인" }).locator("input").uncheck();
+  await operator.page.getByRole("button", { name: "등록", exact: true }).click();
+  await expectAction(operator.page, "발급 기관 등록");
+  await operator.page.locator("tbody tr", { hasText: "포렌식 업체 C" }).waitFor();
+  assert((await operator.page.locator("tbody tr").count()) === 3, "등록된 발급 기관이 3곳");
+  await snap(operator.page, "operator-approved-issuer");
+  await go(newOrg, "/");
+  await newOrg.page.reload();
+  await newOrg.page.locator(".topbar .badge", { hasText: "발급 기관" }).waitFor();
+  log("  ✔ 다시 로그인하지 않아도 같은 세션에 발급 기관 역할이 생김 (요청마다 체인 재확인)");
+  await newOrg.page.getByRole("link", { name: "자격 발급" }).waitFor();
+  log("  ✔ 메뉴에 '자격 발급'이 열림");
+  await go(newOrg, "/apply");
+  await newOrg.page.reload();
+  await newOrg.page.locator(".review-item", { hasText: "포렌식 업체 C" }).getByText("체인에 등록됨 (역할 취급자)").first().waitFor();
+  log("  ✔ 승인된 신청에 운영자가 조정한 역할(취급자만)이 보임");
 
   log(`\n지갑 호출 종류: ${[...walletCalls].sort().join(", ")}`);
   if (pageErrors.length) {

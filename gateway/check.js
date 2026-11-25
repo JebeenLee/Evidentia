@@ -222,7 +222,85 @@ async function main() {
   const rc2 = await (await evGw.registerEvidence(E.fileHash(file2), acquiredAt, "t", "s", hVc.cred, hVc.signature, wArg)).wait();
   check("받은 참관 서명으로 등록 성공", rc2.status === 1);
 
-  // ---------- 6. DID 키 교체 ----------
+  // ---------- 6. 신청·승인 ----------
+  console.log("\n[신청·승인]");
+  async function vcCase(issuer, issuerName, subject, role, cName) {
+    const cred = { id: E.newCredentialId(), issuer: issuer.address, subject: subject.address, role, caseId: E.caseIdOf(cName), validFrom: now - 60n, validUntil: now + 86400n };
+    const signature = await E.signCredential(issuer, dom, cred);
+    return { vc: E.toVerifiableCredential({ cred, signature, dom, issuerName, caseName: cName }), cred, signature };
+  }
+  const applicant = ethers.Wallet.createRandom();
+  const apToken = (await login(applicant)).body.token;
+  const xToken = (await login(issuerX)).body.token;
+  const appCase = `신청-확인-${Date.now()}`;
+  const credApp = (over = {}, token = apToken) =>
+    api(token, "POST", "/api/applications", {
+      kind: "credential",
+      payload: { issuerDid: E.didOf(C.CHAIN_ID, issuerX.address), role: "handler", caseName: appCase, applicantName: "확인용 분석가 (업체 X)", reason: "사건 분석 담당", ...over },
+    });
+  const a1 = await credApp();
+  check("역할 없는 사용자가 발급 기관에 자격 신청", a1.status === 200 && a1.body.status === "pending", a1.body?.error);
+  check("같은 기관·사건·역할로 다시 신청하면 409", (await credApp()).status === 409);
+  check("기관에 허용되지 않은 역할 신청은 400", (await credApp({ role: "viewer" })).status === 400);
+  check("발급 기관이 아닌 DID에 신청하면 400", (await credApp({ issuerDid: E.didOf(C.CHAIN_ID, outsider.address) })).status === 400);
+  check("사유 없이 신청하면 400", (await credApp({ role: "witness", reason: "" })).status === 400);
+  check("대상 발급 기관의 검토 목록에 보임", (await api(xToken, "GET", "/api/applications")).body?.toReview?.some((a) => a.id === a1.body.id));
+  check("다른 발급 기관의 검토 목록에는 없음", !(await api(yToken, "GET", "/api/applications")).body.toReview.some((a) => a.id === a1.body.id));
+  check("다른 발급 기관은 거절할 수 없음 (404)", (await api(yToken, "POST", `/api/applications/${a1.body.id}/reject`, { reason: "x" })).status === 404);
+  const wrongVc = await vcCase(issuerX, "확인용 업체 X", outsider, E.ROLE.HANDLER, appCase);
+  const bad = await api(xToken, "POST", "/api/messages", { kind: "credential", payload: { vc: wrongVc.vc, applicationId: a1.body.id } });
+  check("신청자가 아닌 사람의 자격으로는 승인되지 않음 (400)", bad.status === 400, bad.body?.error);
+  const goodVc = await vcCase(issuerX, "확인용 업체 X", applicant, E.ROLE.HANDLER, appCase);
+  const okSend = await api(xToken, "POST", "/api/messages", { kind: "credential", payload: { vc: goodVc.vc, applicationId: a1.body.id } });
+  check("신청 내용대로 발급하면 신청자 요청함으로 전달", okSend.status === 200 && okSend.body.to === applicant.address, okSend.body?.error);
+  const mine1 = (await api(apToken, "GET", "/api/applications")).body.mine.find((a) => a.id === a1.body.id);
+  check("신청자 화면에서 승인으로 바뀜", mine1?.status === "approved" && mine1.result?.vcId === goodVc.vc.id);
+  const again = await api(xToken, "POST", "/api/messages", { kind: "credential", payload: { vc: goodVc.vc, applicationId: a1.body.id } });
+  check("이미 승인된 신청으로 다시 발급하면 409", again.status === 409);
+
+  const a2 = await credApp({ role: "witness" });
+  check("거절 사유 없이 거절하면 400", (await api(xToken, "POST", `/api/applications/${a2.body.id}/reject`, { reason: "  " })).status === 400);
+  const rj = await api(xToken, "POST", `/api/applications/${a2.body.id}/reject`, { reason: "소속을 확인할 수 없음" });
+  check("발급 기관이 사유를 적어 거절", rj.status === 200 && rj.body.status === "rejected");
+  const mine2 = (await api(apToken, "GET", "/api/applications")).body.mine.find((a) => a.id === a2.body.id);
+  check("신청자에게 거절 사유가 보임", mine2?.status === "rejected" && mine2.reason === "소속을 확인할 수 없음");
+  const a3 = await credApp({ role: "witness" });
+  check("거절된 뒤에는 같은 내용으로 다시 신청 가능", a3.status === 200);
+  check("다른 사람은 철회할 수 없음 (404)", (await api(oToken, "POST", `/api/applications/${a3.body.id}/withdraw`)).status === 404);
+  const wd = await api(apToken, "POST", `/api/applications/${a3.body.id}/withdraw`);
+  check("신청자가 대기 중인 신청을 철회", wd.status === 200 && wd.body.status === "withdrawn");
+  check("철회한 신청은 거절할 수 없음 (409)", (await api(xToken, "POST", `/api/applications/${a3.body.id}/reject`, { reason: "x" })).status === 409);
+
+  {
+    const spam = ethers.Wallet.createRandom();
+    const sToken = (await login(spam)).body.token;
+    let lastStatus = 0;
+    for (let i = 0; i < 6; i++) lastStatus = (await credApp({ caseName: `${appCase}-${i}` }, sToken)).status;
+    check("대기 중인 신청은 DID당 5개까지 (6번째 409)", lastStatus === 409);
+  }
+
+  const org = ethers.Wallet.createRandom();
+  const orgToken = (await login(org)).body.token;
+  const orgApp = (over = {}, token = orgToken) =>
+    api(token, "POST", "/api/applications", { kind: "issuer", payload: { name: "확인용 신규 기관", roles: ["handler", "witness"], contact: "lab@example.test", reason: "포렌식 분석 업무", ...over } });
+  const o1 = await orgApp();
+  check("기관이 운영자에게 등록 신청", o1.status === 200 && o1.body.status === "pending", o1.body?.error);
+  check("대기 중인 기관 신청이 있으면 다시 신청할 수 없음 (409)", (await orgApp()).status === 409);
+  check("없는 역할로 기관 신청하면 400", (await orgApp({ roles: ["admin"] }, apToken)).status === 400);
+  check("이미 발급 기관인 DID는 기관 신청 400", (await orgApp({}, xToken)).status === 400);
+  check("발급 기관의 검토 목록에는 기관 신청이 없음", !(await api(xToken, "GET", "/api/applications")).body.toReview.some((a) => a.id === o1.body.id));
+  check("운영자의 검토 목록에 기관 신청이 보임", (await api(opToken, "GET", "/api/applications")).body.toReview.some((a) => a.id === o1.body.id));
+  check("운영자가 아닌 사람은 기관 신청을 거절할 수 없음 (404)", (await api(xToken, "POST", `/api/applications/${o1.body.id}/reject`, { reason: "x" })).status === 404);
+  const beforeChain = (await api(orgToken, "GET", "/api/applications")).body.mine.find((a) => a.id === o1.body.id);
+  check("체인에 등록하기 전에는 대기 중", beforeChain?.status === "pending");
+  await (await ev.registerIssuer(org.address, "확인용 신규 기관", E.roleMask(E.ROLE.HANDLER))).wait();
+  const afterChain = (await api(orgToken, "GET", "/api/applications")).body.mine.find((a) => a.id === o1.body.id);
+  check("체인에 등록되면 승인, 운영자가 조정한 역할이 보임", afterChain?.status === "approved" && afterChain.result?.roles?.join() === "handler", afterChain?.result?.roles?.join());
+  check("승인된 기관 신청은 거절할 수 없음 (409)", (await api(opToken, "POST", `/api/applications/${o1.body.id}/reject`, { reason: "x" })).status === 409);
+  const orgAgain = await login(org);
+  check("다시 로그인하면 발급 기관 역할", orgAgain.body?.me?.roles?.includes("issuer"));
+
+  // ---------- 7. DID 키 교체 ----------
   console.log("\n[DID 키 교체]");
   const reg = new ethers.Contract(C.REGISTRY_ADDRESS, regAbi, handler);
   await (await reg.changeOwner(handler.address, newKey.address)).wait();

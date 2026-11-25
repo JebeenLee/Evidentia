@@ -4,6 +4,7 @@
 // - routes/identity.js  /api/me, /api/resolve/:did, /api/issuers, /api/issued
 // - routes/cases.js     /api/cases, /api/cases/:caseId/evidence, /api/evidence/:id, /api/my-evidence
 // - routes/messages.js  /api/messages (자격 전달, 참관 서명 요청·응답)
+// - routes/applications.js  /api/applications (기관 등록 신청, 자격 신청, 거절·철회)
 // 서버에는 개인키가 없고 체인에 쓰지 않는다.
 import express from "express";
 import * as C from "./lib/config.js";
@@ -15,6 +16,7 @@ import authRoutes from "./routes/auth.js";
 import identityRoutes from "./routes/identity.js";
 import caseRoutes from "./routes/cases.js";
 import messageRoutes from "./routes/messages.js";
+import applicationRoutes from "./routes/applications.js";
 
 const app = express();
 app.disable("x-powered-by");
@@ -30,6 +32,7 @@ api.use(rateLimit(600), auth);
 api.use(identityRoutes);
 api.use(caseRoutes);
 api.use(messageRoutes);
+api.use(applicationRoutes);
 app.use("/api", api);
 
 app.use((err, req, res, next) => {

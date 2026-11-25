@@ -93,10 +93,14 @@ async function main() {
     console.log(`자격 VC: demo/credentials/${file}.json (${label}, 발급: ${issuerName})`);
   }
 
-  // 게이트웨이 요청함으로도 보낸다 (재발급 자격은 시연 중 필요할 때 파일로 불러온다)
+  // 게이트웨이 요청함으로도 보낸다.
+  // 분석가 자격(handler-a, handler-a-reissued)은 보내지 않는다: 시연에서 분석가가 화면으로 신청하고 기관 A가 수락해 받는다.
+  // 파일은 남겨 두므로 스크립트 시연(demo:transfer)이나 비상시에 파일로 불러올 수 있다.
+  const NOT_DELIVERED = ["handler-a", "handler-a-reissued"];
+  const toDeliver = issued.filter((x) => !NOT_DELIVERED.includes(x.file));
   try {
     const tokens = new Map();
-    for (const { file, vc, issuer } of issued.filter((x) => x.file !== "handler-a-reissued")) {
+    for (const { file, vc, issuer } of toDeliver) {
       if (!tokens.has(issuer.address)) tokens.set(issuer.address, await gatewayLogin(issuer));
       const res = await fetch(`${GATEWAY}/api/messages`, {
         method: "POST",
@@ -105,7 +109,7 @@ async function main() {
       });
       if (!res.ok) throw new Error(`${file}: ${(await res.json()).error}`);
     }
-    console.log(`게이트웨이(${GATEWAY}) 요청함으로 자격 ${issued.length - 1}개를 보냈다.`);
+    console.log(`게이트웨이(${GATEWAY}) 요청함으로 자격 ${toDeliver.length}개를 보냈다. 분석가 자격은 화면에서 신청해 받는다.`);
   } catch (e) {
     console.log(`게이트웨이 요청함 전달은 건너뜀 (${e.message}). VC 파일을 직접 불러오면 된다.`);
   }

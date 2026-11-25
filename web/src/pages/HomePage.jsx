@@ -10,8 +10,8 @@ export default function HomePage() {
   const s = useSession();
   const me = s.me;
   const data = useLoad(async () => {
-    const [messages, mine] = await Promise.all([api("/api/messages"), s.hasRole("handler") ? api("/api/my-evidence") : Promise.resolve(null)]);
-    return { messages, mine };
+    const [messages, mine, apps] = await Promise.all([api("/api/messages"), s.hasRole("handler") ? api("/api/my-evidence") : Promise.resolve(null), api("/api/applications")]);
+    return { messages, mine, apps };
   }, [me.did]);
 
   return (
@@ -107,9 +107,30 @@ export default function HomePage() {
         }}
       </Loadable>
 
+      {data.data?.apps && <ApplicationNotices apps={data.data.apps} me={me} />}
+
       {me.roles.length === 0 && (
         <Alert tone="info" title="아직 역할이 없습니다">
-          소속 기관에 내 DID(<code>{me.did}</code>)를 알려 자격을 발급받으세요. 자격은 요청함으로 도착합니다.
+          <Link to="/apply">자격·기관 신청</Link>에서 소속 기관에 자격을 신청하세요. 수락되면 자격이 요청함으로 도착합니다. 기관이라면 같은 화면에서 운영자에게 발급 기관 등록을 신청할 수 있습니다.
+        </Alert>
+      )}
+    </>
+  );
+}
+
+function ApplicationNotices({ apps, me }) {
+  const toReview = apps.toReview.filter((a) => a.status === "pending");
+  const pendingMine = apps.mine.filter((a) => a.status === "pending").length;
+  return (
+    <>
+      {toReview.length > 0 && (
+        <Alert tone="warn" title={`검토할 신청 ${toReview.length}건`}>
+          <Link to={me.operator ? "/admin/issuers" : "/issue"}>{me.operator ? "발급 기관 관리" : "자격 발급"}</Link> 화면에서 확인하고 수락하거나 거절하세요.
+        </Alert>
+      )}
+      {pendingMine > 0 && (
+        <Alert tone="info" title={`대기 중인 내 신청 ${pendingMine}건`}>
+          <Link to="/apply">자격·기관 신청</Link>에서 상태를 확인할 수 있습니다.
         </Alert>
       )}
     </>

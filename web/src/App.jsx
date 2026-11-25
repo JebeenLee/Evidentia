@@ -1,4 +1,4 @@
-import { HashRouter, Navigate, NavLink, Outlet, Route, Routes } from "react-router";
+import { HashRouter, Link, Navigate, NavLink, Outlet, Route, Routes } from "react-router";
 import { SessionProvider, useSession } from "./session";
 import { Alert, Badge, Did, RoleBadges, Spinner } from "./components/ui";
 import LoginPage from "./pages/LoginPage";
@@ -13,12 +13,14 @@ import EvidencePage from "./pages/EvidencePage";
 import RegisterPage from "./pages/RegisterPage";
 import TransfersPage from "./pages/TransfersPage";
 import WitnessPage from "./pages/WitnessPage";
+import ApplyPage from "./pages/ApplyPage";
 
 // 메뉴: roles 중 하나라도 있으면 보인다 (없으면 모두에게)
 const NAV = [
   { to: "/", label: "대시보드", end: true },
   { to: "/identity", label: "내 DID와 자격" },
   { to: "/inbox", label: "요청함" },
+  { to: "/apply", label: "자격·기관 신청" },
   { section: "운영" },
   { to: "/admin/issuers", label: "발급 기관 관리", roles: ["operator"] },
   { to: "/issue", label: "자격 발급", roles: ["issuer"] },
@@ -94,7 +96,7 @@ function RequireRole({ roles, children }) {
   if (!s.hasRole(...roles)) {
     return (
       <Alert tone="warn" title="이 화면을 볼 자격이 없습니다">
-        필요한 역할: {roles.map((r) => <Badge key={r}>{r}</Badge>)} · 발급 기관에서 자격을 받아 <strong>내 DID와 자격</strong>에 담은 뒤 다시 로그인하세요.
+        필요한 역할: {roles.map((r) => <Badge key={r}>{r}</Badge>)} · <Link to="/apply">자격·기관 신청</Link>에서 발급 기관에 자격을 신청하고, 받은 자격을 <strong>요청함</strong>에서 지갑에 담은 뒤 다시 로그인하세요.
       </Alert>
     );
   }
@@ -111,6 +113,7 @@ export default function App() {
             <Route index element={<HomePage />} />
             <Route path="identity" element={<IdentityPage />} />
             <Route path="inbox" element={<InboxPage />} />
+            <Route path="apply" element={<ApplyPage />} />
             <Route path="admin/issuers" element={<RequireRole roles={["operator"]}><IssuersPage /></RequireRole>} />
             <Route path="issue" element={<RequireRole roles={["issuer"]}><IssuePage /></RequireRole>} />
             <Route path="cases" element={<RequireRole roles={["operator", "handler", "witness", "viewer"]}><CasesPage /></RequireRole>} />
