@@ -1,4 +1,4 @@
-// Evidentia 웹 화면을 처음부터 끝까지 수행한다 (C단계 완료 기준: 시나리오 1~4, E단계: 신청·승인).
+// Evidentia 웹 화면을 처음부터 끝까지 수행한다 (C단계 완료 기준: 시나리오 1~4, E단계: 신청·승인·철회·거절).
 // MetaMask 대신 사람마다 테스트용 EIP-1193 지갑(shim)을 넣은 브라우저 컨텍스트를 쓴다. 지갑의 RPC는 게이트웨이 /rpc다.
 // 준비: besu:reset → deploy:besu → gateway 실행 → demo:setup → web dev(5173)
 // 사용: node tools/e2e/evidentia.mjs <프로젝트 경로>
@@ -375,6 +375,42 @@ try {
   await newOrg.page.reload();
   await newOrg.page.locator(".review-item", { hasText: "포렌식 업체 C" }).getByText("체인에 등록됨 (역할 취급자)").first().waitFor();
   log("  ✔ 승인된 신청에 운영자가 조정한 역할(취급자만)이 보임");
+
+  log("\n[16] 외부인: 자격 신청 → 철회, 다시 신청 → 발급 기관 A가 거절");
+  const CASE2 = "사건-2026-002";
+  const applyCred = async (reason) => {
+    await go(outsider, "/apply");
+    await field(outsider.page, "발급 기관").locator("select").selectOption({ label: "포렌식 업체 A" });
+    await field(outsider.page, "사건 이름").locator("input").fill(CASE2);
+    await field(outsider.page, "이름·소속").locator("input").fill("이외부 (소속 미확인)");
+    await field(outsider.page, "신청 사유").locator("textarea").first().fill(reason);
+    await outsider.page.getByRole("button", { name: "자격 신청 보내기" }).click();
+    await expectAction(outsider.page, "자격 신청");
+  };
+  const myItem = () => outsider.page.locator(".review-item", { hasText: CASE2 });
+  await applyCred("분석 보조 참여 희망");
+  await myItem().locator(".badge", { hasText: "대기" }).waitFor();
+  await myItem().getByRole("button", { name: "철회" }).click();
+  await myItem().locator(".badge", { hasText: "철회" }).waitFor();
+  assert((await myItem().getByRole("button", { name: "철회" }).count()) === 0, "철회 버튼을 누르면 '철회'로 바뀌고 버튼이 사라짐");
+  await applyCred("분석 보조 참여 희망 (재신청)");
+  await myItem().locator(".badge", { hasText: "대기" }).waitFor();
+  log("  ✔ 철회 뒤 같은 사건으로 다시 신청할 수 있음");
+  await go(issuerA, "/issue");
+  await issuerA.page.reload();
+  const credReview = issuerA.page.locator(".card", { hasText: "이 기관에 들어온 신청입니다" });
+  const item = credReview.locator(".review-item", { hasText: "이외부" }).first();
+  await item.getByRole("button", { name: "거절", exact: true }).click();
+  await item.getByLabel("거절 사유").fill("소속 확인 불가");
+  await item.getByRole("button", { name: "거절 확정" }).click();
+  await credReview.getByText("대기 중인 신청이 없습니다").waitFor();
+  log("  ✔ 발급 기관 A가 자격 발급 화면에서 사유를 적어 거절");
+  await outsider.page.reload();
+  await myItem().getByText("거절 사유: 소속 확인 불가").waitFor();
+  log("  ✔ 신청자 화면에 거절 사유가 보임");
+  const outRoles = await outsider.page.locator(".topbar .badge").allInnerTexts();
+  assert(outRoles.join() === "역할 없음", "거절되면 자격이 오지 않아 역할 없음 그대로");
+  await snap(outsider.page, "outsider-rejected");
 
   log(`\n지갑 호출 종류: ${[...walletCalls].sort().join(", ")}`);
   if (pageErrors.length) {

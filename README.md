@@ -354,7 +354,7 @@ npm run besu:allowlist:off
 | `npm test` | 컨트랙트 (명세 1~17번, 역할 강제, DID 키 교체·위임, VC 변환) | 40 passing |
 | `npm run gateway:check` | 게이트웨이 (RPC 방화벽, DID 로그인, 사건별 조회, 요청함, 신청·승인, 키 교체) | 76개 통과 |
 | `npm run storage:check` | 저장소 접근 제어, DID 로그인, 키 교체 | 18개 통과 |
-| `node tools/e2e/evidentia.mjs .` | 웹 화면 전체 (새 체인 → `demo:setup` 뒤, 웹 5173·게이트웨이 실행 중) | 15단계 통과 (신청·승인 포함) |
+| `node tools/e2e/evidentia.mjs .` | 웹 화면 전체 (새 체인 → `demo:setup` 뒤, 웹 5173·게이트웨이 실행 중) | 16단계 통과 (신청·승인·철회·거절 포함) |
 | `npm run demo:transfer` / `demo:check` | 스크립트 시나리오 1, 노드 4개 이력 비교 | 통과 |
 | `npm run besu:allowlist:check` | 허용 목록 | 켜짐·꺼짐 모두 통과 |
 

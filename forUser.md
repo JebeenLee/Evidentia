@@ -95,7 +95,7 @@ Evidentia(DID 기반 디지털 증거 보관 및 인계 이력 검증 서비스)
 | `npm test` | 40 passing |
 | `npm run gateway:check` | 76개 통과 |
 | `npm run storage:check` | 18개 통과 (두 번 연속 실행도 통과) |
-| `node tools/e2e/evidentia.mjs .` | 화면 15단계 통과 (신청·승인 포함) |
+| `node tools/e2e/evidentia.mjs .` | 화면 16단계 통과 (신청·승인·철회·거절 포함) |
 | `npm run demo:transfer` → `demo:check` | 시나리오 1 완료, 노드 4개 이력 같음 |
 | `besu:allowlist:check` | 켜짐·꺼짐 모두 기대대로 |
 | `scripts/probe-mcopy.js` (Besu) | MCOPY 동작, Evidentia 배포·호출 성공 |
