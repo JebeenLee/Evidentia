@@ -25,7 +25,7 @@ export function ApplicationBody({ a, showApplicant = false }) {
       )}
       {a.kind === "issuer" ? (
         <p>
-          <strong>기관 등록</strong> · {p.name} · 원하는 역할 {p.roles.map((r) => ROLE_KO[r]).join(", ")} · 연락처 {p.contact}
+          <strong>{p.reapply ? "기관 재등록" : "기관 등록"}</strong> · {p.name} · 원하는 역할 {p.roles.map((r) => ROLE_KO[r]).join(", ")} · 연락처 {p.contact}
         </p>
       ) : (
         <p>
@@ -37,7 +37,7 @@ export function ApplicationBody({ a, showApplicant = false }) {
       <p className="muted small">
         신청 {fmt(a.createdAt)}
         {a.decidedAt && <> · 처리 {fmt(a.decidedAt)}</>}
-        {a.status === "approved" && a.kind === "issuer" && a.result && <> · 체인에 등록됨 (역할 {a.result.roles.map((r) => ROLE_KO[r]).join(", ")})</>}
+        {a.status === "approved" && a.kind === "issuer" && a.result && <> · 체인에 {a.result.reinstated ? "재등록됨" : "등록됨"} (역할 {a.result.roles.map((r) => ROLE_KO[r]).join(", ")})</>}
         {a.status === "approved" && a.kind === "credential" && <> · 자격이 요청함으로 전달됨</>}
         {a.status === "rejected" && <> · 거절 사유: {a.reason}</>}
       </p>

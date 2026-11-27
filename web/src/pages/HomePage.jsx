@@ -2,7 +2,7 @@ import { Link } from "react-router";
 import { useSession } from "../session";
 import { api } from "../lib/api";
 import { listVcs } from "../lib/vcstore";
-import { Alert, Card, CredentialStatusBadge, Did, Empty, Loadable, PageHeader, RoleBadges, useLoad } from "../components/ui";
+import { Alert, Card, CredentialStatusBadge, Did, Empty, Loadable, PageHeader, RoleBadges, useLoad, usePoll } from "../components/ui";
 
 const ROLE_KO = { handler: "취급자", witness: "참관인", viewer: "조회자" };
 
@@ -13,6 +13,7 @@ export default function HomePage() {
     const [messages, mine, apps] = await Promise.all([api("/api/messages"), s.hasRole("handler") ? api("/api/my-evidence") : Promise.resolve(null), api("/api/applications")]);
     return { messages, mine, apps };
   }, [me.did]);
+  usePoll(data.reload, 8000);
 
   return (
     <>

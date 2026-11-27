@@ -30,6 +30,7 @@ library EvidentiaErrors {
     error WrongCase();
     error WrongRole();
     error AlreadyRevoked();
+    error CredentialBeforeReinstatement();
 
     // 증거 등록
     error InvalidFileHash();
@@ -74,7 +75,8 @@ contract Evidentia is EIP712 {
         RoleNotPermitted,
         NotYetValid,
         Expired,
-        Revoked
+        Revoked,
+        BeforeReinstatement // 재등록한 기관의 자격인데 효력 시작이 재등록 시각보다 앞선다 (해제 전 자격)
     }
 
     struct Credential {
@@ -124,6 +126,7 @@ contract Evidentia is EIP712 {
 
     mapping(address => Issuer) private _issuers;
     mapping(bytes32 => uint64) private _revokedAt; // 자격 다이제스트 => 폐기 시각
+    mapping(address => uint64) private _reinstatedAt; // 발급 기관 => 마지막 재등록 시각 (재등록한 적 없으면 0)
     mapping(bytes32 => Evidence) public evidences;
 
     event OperatorChanged(address indexed previousOperator, address indexed newOperator, address actor);
@@ -217,13 +220,19 @@ contract Evidentia is EIP712 {
         operator = newOperator;
     }
 
+    /// 처음 등록하거나, 해제된 기관을 다시 등록한다. 재등록이면 그 시각 이전에 효력이 시작되는 자격은 무효가 된다.
     function registerIssuer(address issuer, string calldata name, uint8 roleMask) external onlyOperator {
         if (issuer == address(0)) revert EvidentiaErrors.InvalidIdentity();
         _checkRoleMask(roleMask);
-        if (_issuers[issuer].registeredAt != 0) revert EvidentiaErrors.IssuerAlreadyRegistered();
+        if (isActiveIssuer(issuer)) revert EvidentiaErrors.IssuerAlreadyRegistered();
         uint64 nowTs = uint64(block.timestamp);
+        if (_issuers[issuer].registeredAt != 0) _reinstatedAt[issuer] = nowTs;
         _issuers[issuer] = Issuer(name, roleMask, nowTs, 0);
         emit IssuerRegistered(issuer, name, roleMask, nowTs);
+    }
+
+    function reinstatedAt(address issuer) external view returns (uint64) {
+        return _reinstatedAt[issuer];
     }
 
     function setIssuerRoles(address issuer, uint8 roleMask) external onlyOperator {
@@ -280,6 +289,7 @@ contract Evidentia is EIP712 {
         if (c.role > 7 || (_issuers[c.issuer].roleMask & (uint8(1) << c.role)) == 0) {
             return (CredentialStatus.RoleNotPermitted, digest, signer);
         }
+        if (c.validFrom < _reinstatedAt[c.issuer]) return (CredentialStatus.BeforeReinstatement, digest, signer);
         if (block.timestamp < c.validFrom) return (CredentialStatus.NotYetValid, digest, signer);
         if (block.timestamp > c.validUntil) return (CredentialStatus.Expired, digest, signer);
         if (_revokedAt[digest] != 0) return (CredentialStatus.Revoked, digest, signer);
@@ -445,6 +455,7 @@ contract Evidentia is EIP712 {
         if (status == CredentialStatus.NotYetValid) revert EvidentiaErrors.CredentialNotYetValid();
         if (status == CredentialStatus.Expired) revert EvidentiaErrors.CredentialExpired();
         if (status == CredentialStatus.Revoked) revert EvidentiaErrors.CredentialRevoked();
+        if (status == CredentialStatus.BeforeReinstatement) revert EvidentiaErrors.CredentialBeforeReinstatement();
         if (c.subject != expectedSubject) revert EvidentiaErrors.NotCredentialHolder();
         if (c.caseId != expectedCase) revert EvidentiaErrors.WrongCase();
         if (c.role != expectedRole) revert EvidentiaErrors.WrongRole();

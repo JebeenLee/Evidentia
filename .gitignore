@@ -30,3 +30,13 @@ tools/e2e/out/
 
 # 게이트웨이 요청함 저장 파일
 gateway/data/
+
+# 개인 작업 문서 (발표 대본, 메모, AI 작업 지시서·명세)
+presentation.md
+forUser.md
+CLAUDE.md
+SPEC.md
+.claude/
+
+# 개인 개발 보조 스크립트
+tools/e2e/fresh.sh

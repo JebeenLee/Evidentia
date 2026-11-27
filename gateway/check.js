@@ -314,6 +314,37 @@ async function main() {
   const vm = me.body?.didDocument?.verificationMethod?.[0]?.blockchainAccountId ?? "";
   check("DID 문서(ethr-did-resolver)의 컨트롤러가 새 키", vm.toLowerCase().endsWith(newKey.address.toLowerCase()), vm);
 
+  // ---------- 8. 기관 재등록과 이력의 지금 상태 ----------
+  console.log("\n[기관 재등록과 이력의 지금 상태]");
+  const histOf = async (eid) => (await api(opToken, "GET", `/api/evidence/${eid}`)).body.history;
+  const id2 = await ev.evidenceId(E.fileHash(file2), caseId);
+  let h1 = await histOf(id);
+  check("이력의 지금 상태를 트랜잭션 입력의 자격으로 확인 (유효)", h1[0].cred.currentStatus === "Valid" && h1[0].cred.source === "transaction", `${h1[0].cred.currentStatus}/${h1[0].cred.source}`);
+  await (await ev.removeIssuer(issuerX.address)).wait();
+  h1 = await histOf(id);
+  check("기관을 해제하면 지금 상태가 기관 해제", h1[0].cred.currentStatus === "IssuerNotActive" && h1[0].cred.removedAt > 0, h1[0].cred.currentStatus);
+  await new Promise((r) => setTimeout(r, 3100));
+  const re = await orgApp({ name: "확인용 업체 X", reason: "해제 사유 해소, 다시 등록 신청" }, xToken);
+  check("해제된 기관은 다시 기관 등록 신청 가능", re.status === 200 && re.body.payload.reapply === true, re.body?.error);
+  const reBefore = (await api(xToken, "GET", "/api/applications")).body.mine.find((a) => a.id === re.body.id);
+  check("재등록 전에는 대기 중 (예전 등록은 승인으로 치지 않음)", reBefore?.status === "pending");
+  await (await ev.registerIssuer(issuerX.address, "확인용 업체 X", E.roleMask(1, 2))).wait();
+  const reAfter = (await api(xToken, "GET", "/api/applications")).body.mine.find((a) => a.id === re.body.id);
+  check("재등록되면 신청이 승인 (재등록 표시)", reAfter?.status === "approved" && reAfter.result?.reinstated === true, reAfter?.status);
+  const issuersNow = (await api(opToken, "GET", "/api/issuers")).body.filter((i) => i.address === issuerX.address);
+  check("발급 기관 목록에 재등록 기관이 한 번만, 재등록 시각과 함께", issuersNow.length === 1 && issuersNow[0].active && issuersNow[0].reinstatedAt > 0, `${issuersNow.length}건`);
+  h1 = await histOf(id);
+  check("해제 전 자격으로 남긴 기록: 지금 상태는 재등록 전 자격", h1[0].cred.currentStatus === "BeforeReinstatement", h1[0].cred.currentStatus);
+  const issuedX = (await api(xToken, "GET", "/api/issued")).body ?? [];
+  check("재등록 전에 보낸 자격은 발급 목록에서도 재등록 전 자격", issuedX.length > 0 && issuedX.every((x) => x.status === "BeforeReinstatement"), issuedX.map((x) => x.status).join(","));
+  let h2 = await histOf(id2);
+  check("참관 자격(기관 Y)은 지금 유효", h2[0].witness?.currentStatus === "Valid", h2[0].witness?.currentStatus);
+  const [yNewKey] = await fund(1);
+  await (await new ethers.Contract(C.REGISTRY_ADDRESS, regAbi, issuerY).changeOwner(issuerY.address, yNewKey.address)).wait();
+  h2 = await histOf(id2);
+  check("발급 기관 Y가 키를 바꾸면 옛 키로 서명한 참관 자격의 지금 상태가 서명 무효", h2[0].witness?.currentStatus === "BadSignature", h2[0].witness?.currentStatus);
+  check("기록 당시 상태는 그대로 유효", h2[0].witness?.atRecord === true);
+
   console.log(`\n${pass}개 통과, ${failCount}개 실패`);
   process.exit(failCount ? 1 : 0);
 }

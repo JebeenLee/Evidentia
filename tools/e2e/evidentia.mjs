@@ -1,4 +1,4 @@
-// Evidentia 웹 화면을 처음부터 끝까지 수행한다 (C단계 완료 기준: 시나리오 1~4, E단계: 신청·승인·철회·거절).
+// Evidentia 웹 화면을 처음부터 끝까지 수행한다 (C단계 완료 기준: 시나리오 1~4, E단계: 신청·승인·철회·거절, F단계: 자동 갱신·재등록·키 교체 표시).
 // MetaMask 대신 사람마다 테스트용 EIP-1193 지갑(shim)을 넣은 브라우저 컨텍스트를 쓴다. 지갑의 RPC는 게이트웨이 /rpc다.
 // 준비: besu:reset → deploy:besu → gateway 실행 → demo:setup → web dev(5173)
 // 사용: node tools/e2e/evidentia.mjs <프로젝트 경로>
@@ -21,6 +21,7 @@ const TAMPERED = path.join(ROOT, "demo", "evidence", "disk-image-tampered.img");
 const REPORT = path.join(ROOT, "demo", "evidence", "analysis-report.txt");
 const rpc = new ethers.JsonRpcProvider(`${GATEWAY}/rpc`, 20261, { staticNetwork: true, batchMaxCount: 1 });
 const DID = (a) => `did:ethr:0x4f25:${a}`;
+const readWebEnv = () => dotenv.parse(fs.readFileSync(path.join(ROOT, "web", ".env")));
 
 const log = (...a) => console.log(...a);
 let shot = 0;
@@ -203,9 +204,9 @@ try {
   await snap(issuerA.page, "issuer-issued");
 
   log("\n[3-1] 분석가: 승인 확인, 자격을 지갑에 담고 다시 로그인");
-  await analyst.page.reload(); // 같은 주소라 새로 불러오지 않으므로 다시 읽는다
-  await analyst.page.locator(".review-item", { hasText: "취급자 자격" }).locator(".badge", { hasText: "승인" }).waitFor();
-  log("  ✔ 내 신청 내역이 '승인'");
+  // 새로 고침하지 않고 기다린다 (신청 화면은 몇 초마다 다시 불러온다)
+  await analyst.page.locator(".review-item", { hasText: "취급자 자격" }).locator(".badge", { hasText: "승인" }).waitFor({ timeout: 20000 });
+  log("  ✔ 새로 고침 없이 내 신청 내역이 '승인'으로 바뀜 (자동 갱신)");
   assert((await acceptCredentials(analyst)).includes("취급자"), "자격을 제시하면 취급자 역할");
   await snap(analyst.page, "analyst-dashboard");
 
@@ -352,9 +353,8 @@ try {
   await reviewCard.getByRole("button", { name: "거절 확정" }).click();
   await reviewCard.getByText("대기 중인 신청이 없습니다").waitFor();
   log("  ✔ 운영자가 사유를 적어 거절");
-  await newOrg.page.reload();
-  await newOrg.page.getByText("거절 사유: 사업자 등록 서류 미제출").waitFor();
-  log("  ✔ 신청한 기관 화면에 거절 사유가 보임");
+  await newOrg.page.getByText("거절 사유: 사업자 등록 서류 미제출").waitFor({ timeout: 20000 });
+  log("  ✔ 새로 고침 없이 신청한 기관 화면에 거절 사유가 보임");
   await applyOrg("디지털 포렌식 분석 업무 수행, 사업자 등록 서류 이메일로 제출함");
   await operator.page.reload();
   await reviewCard.getByRole("button", { name: "검토해 등록" }).click();
@@ -365,15 +365,11 @@ try {
   await operator.page.locator("tbody tr", { hasText: "포렌식 업체 C" }).waitFor();
   assert((await operator.page.locator("tbody tr").count()) === 3, "등록된 발급 기관이 3곳");
   await snap(operator.page, "operator-approved-issuer");
-  await go(newOrg, "/");
-  await newOrg.page.reload();
-  await newOrg.page.locator(".topbar .badge", { hasText: "발급 기관" }).waitFor();
-  log("  ✔ 다시 로그인하지 않아도 같은 세션에 발급 기관 역할이 생김 (요청마다 체인 재확인)");
+  await newOrg.page.locator(".topbar .badge", { hasText: "발급 기관" }).waitFor({ timeout: 30000 });
+  log("  ✔ 다시 로그인하거나 새로 고침하지 않아도 발급 기관 역할이 생김 (요청마다 체인 재확인 + 세션 자동 갱신)");
   await newOrg.page.getByRole("link", { name: "자격 발급" }).waitFor();
   log("  ✔ 메뉴에 '자격 발급'이 열림");
-  await go(newOrg, "/apply");
-  await newOrg.page.reload();
-  await newOrg.page.locator(".review-item", { hasText: "포렌식 업체 C" }).getByText("체인에 등록됨 (역할 취급자)").first().waitFor();
+  await newOrg.page.locator(".review-item", { hasText: "포렌식 업체 C" }).getByText("체인에 등록됨 (역할 취급자)").first().waitFor({ timeout: 20000 });
   log("  ✔ 승인된 신청에 운영자가 조정한 역할(취급자만)이 보임");
 
   log("\n[16] 외부인: 자격 신청 → 철회, 다시 신청 → 발급 기관 A가 거절");
@@ -405,12 +401,53 @@ try {
   await item.getByRole("button", { name: "거절 확정" }).click();
   await credReview.getByText("대기 중인 신청이 없습니다").waitFor();
   log("  ✔ 발급 기관 A가 자격 발급 화면에서 사유를 적어 거절");
-  await outsider.page.reload();
-  await myItem().getByText("거절 사유: 소속 확인 불가").waitFor();
-  log("  ✔ 신청자 화면에 거절 사유가 보임");
+  await myItem().getByText("거절 사유: 소속 확인 불가").waitFor({ timeout: 20000 });
+  log("  ✔ 새로 고침 없이 신청자 화면에 거절 사유가 보임");
   const outRoles = await outsider.page.locator(".topbar .badge").allInnerTexts();
   assert(outRoles.join() === "역할 없음", "거절되면 자격이 오지 않아 역할 없음 그대로");
   await snap(outsider.page, "outsider-rejected");
+
+  log("\n[17] 운영자: 포렌식 업체 C 해제 → 기관이 다시 신청 → 운영자가 다시 등록");
+  operator.page.on("dialog", (d) => d.accept());
+  await go(operator, "/admin/issuers");
+  const rowC = operator.page.locator("tbody tr", { hasText: "포렌식 업체 C" });
+  await rowC.getByRole("button", { name: "해제" }).click();
+  await expectAction(operator.page, "기관 해제");
+  await rowC.locator(".badge", { hasText: "해제" }).waitFor();
+  await newOrg.page.locator(".topbar .badge", { hasText: "발급 기관" }).waitFor({ state: "detached", timeout: 30000 });
+  log("  ✔ 해제되자 기관 화면에서 발급 기관 역할이 사라짐 (새로 고침 없음)");
+  await newOrg.page.locator(".card", { hasText: "기관 등록 신청" }).locator("textarea").waitFor({ timeout: 20000 });
+  await applyOrg("해제 사유(서류 만료) 해소, 갱신 서류 제출");
+  await operator.page.locator(".card", { hasText: "기관 등록 신청" }).getByRole("button", { name: "검토해 등록" }).waitFor({ timeout: 20000 });
+  log("  ✔ 운영자 화면에 재등록 신청이 새로 고침 없이 나타남");
+  await operator.page.locator(".card", { hasText: "기관 등록 신청" }).getByRole("button", { name: "검토해 등록" }).click();
+  await operator.page.getByText("해제된 기관입니다: 포렌식 업체 C").waitFor();
+  log("  ✔ 해제된 기관이라는 경고와 '해제 전 자격은 무효로 남음' 안내");
+  await operator.page.locator(".card", { hasText: "발급 기관 등록" }).getByRole("button", { name: "다시 등록", exact: true }).click();
+  await expectAction(operator.page, "발급 기관 등록");
+  await rowC.getByText("(재등록)").waitFor();
+  assert((await operator.page.locator("tbody tr").count()) === 3, "재등록해도 목록에는 한 줄 (발급 기관 3곳)");
+  await newOrg.page.locator(".topbar .badge", { hasText: "발급 기관" }).waitFor({ timeout: 30000 });
+  await newOrg.page.locator(".review-item", { hasText: "포렌식 업체 C" }).getByText(/체인에 재등록됨/).first().waitFor({ timeout: 20000 });
+  log("  ✔ 기관 화면: 발급 기관 역할이 돌아오고 신청이 '체인에 재등록됨'");
+  await snap(operator.page, "operator-reinstated");
+
+  log("\n[18] 수사기관 B가 DID 키를 교체 → 이력의 '지금' 상태에 서명 무효로 표시");
+  const reg = new ethers.Contract(readWebEnv().VITE_DID_REGISTRY_ADDRESS, ["function changeOwner(address identity, address newOwner)"], issuerB.wallet);
+  await (await reg.changeOwner(issuerB.wallet.address, ethers.Wallet.createRandom().address)).wait();
+  // 조회자의 자격도 수사기관 B가 옛 키로 서명한 것이므로 함께 무효가 된다
+  await viewer.page.goto(evidenceUrl);
+  await viewer.page.reload();
+  await viewer.page.getByText("증거가 없거나 볼 권한이 없습니다").waitFor();
+  assert((await viewer.page.locator(".topbar .badge").allInnerTexts()).join() === "역할 없음", "조회자 자격(수사기관 B가 옛 키로 서명)도 무효 → 조회 권한이 사라짐");
+  await operator.page.goto(evidenceUrl);
+  await operator.page.reload();
+  await operator.page.locator(".timeline > li").nth(3).waitFor();
+  const after = await operator.page.locator(".timeline > li").allInnerTexts();
+  assert(after[0].includes("서명 무효 (발급 기관 키 교체·위임 만료)"), "등록 줄의 참관 자격(수사기관 B 발급): 지금 '서명 무효 (발급 기관 키 교체)'");
+  assert(after[2].includes("서명 무효 (발급 기관 키 교체·위임 만료)") && after[2].includes("기록 당시"), "수신 확인 줄(담당자 B, 수사기관 B 발급): 기록 당시 유효 / 지금 서명 무효");
+  assert(/폐기/.test(after[1]) && !after[1].includes("서명 무효"), "인계 요청 줄(분석가, 포렌식 업체 A 발급): 지금 폐기 그대로");
+  await snap(operator.page, "operator-history-key-rotated");
 
   log(`\n지갑 호출 종류: ${[...walletCalls].sort().join(", ")}`);
   if (pageErrors.length) {

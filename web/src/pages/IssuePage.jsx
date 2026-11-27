@@ -5,7 +5,7 @@ import { CHAIN_ID, EVIDENTIA_ADDRESS } from "../lib/config";
 import { caseIdOf, domain, fromVerifiableCredential, newCredentialId, parseDid, ROLE_BY_NAME, signCredential, toVerifiableCredential } from "../lib/evidentia";
 import { evidentiaWith, getSigner } from "../lib/wallet";
 import { downloadJson } from "../lib/vcstore";
-import { ActionStatus, Alert, Card, Did, Empty, Field, Loadable, PageHeader, sendTx, useAction, useLoad } from "../components/ui";
+import { ActionStatus, Alert, Card, Did, Empty, Field, Loadable, PageHeader, sendTx, useAction, useLoad, usePoll } from "../components/ui";
 import { VcSummary } from "../components/vc";
 import { ReviewItem } from "../components/applications";
 
@@ -25,6 +25,7 @@ export default function IssuePage() {
   const [until, setUntil] = useState(toLocal(new Date(Date.now() + 90 * 86400000)));
   const [lastVc, setLastVc] = useState(null);
   const apps = useLoad(() => api("/api/applications"), []);
+  usePoll(apps.reload);
   const [fromApp, setFromApp] = useState(null);
 
   async function lookup(value = subject) {
@@ -68,7 +69,8 @@ export default function IssuePage() {
         subject: parseDid(subjectInfo.did).address,
         role: ROLE_BY_NAME[role],
         caseId: caseIdOf(caseName.trim()),
-        validFrom: BigInt(Math.floor(Date.parse(from) / 1000)),
+        // 재등록한 기관은 재등록 시각보다 앞선 효력 시작을 쓸 수 없다 (컨트랙트가 BeforeReinstatement로 거부)
+        validFrom: BigInt(Math.max(Math.floor(Date.parse(from) / 1000), me.issuer.reinstatedAt || 0)),
         validUntil: BigInt(Math.floor(Date.parse(until) / 1000)),
       };
       report("MetaMask에서 자격 내용을 확인하고 서명하세요 (EIP-712, 수수료 없음).");

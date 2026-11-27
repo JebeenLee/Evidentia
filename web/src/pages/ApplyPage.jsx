@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useSession } from "../session";
 import { api } from "../lib/api";
-import { ActionStatus, Alert, Card, Empty, Field, Loadable, PageHeader, useAction, useLoad } from "../components/ui";
+import { ActionStatus, Alert, Card, Empty, Field, Loadable, PageHeader, useAction, useLoad, usePoll } from "../components/ui";
 import { ApplicationBody, ApplicationStatus, ROLE_KO } from "../components/applications";
 
 const ALL_ROLES = ["handler", "witness", "viewer"];
@@ -139,6 +139,7 @@ export default function ApplyPage() {
     const [issuers, apps] = await Promise.all([api("/api/issuers"), api("/api/applications")]);
     return { issuers, mine: apps.mine };
   }, [s.me.did]);
+  usePoll(data.reload);
   const reload = () => data.reload(true);
 
   const [withdrawError, setWithdrawError] = useState(null);
@@ -170,7 +171,7 @@ export default function ApplyPage() {
                 <CredentialForm issuers={issuers} onSent={reload} />
               </Card>
 
-              {!s.me.issuer && (
+              {!s.me.issuer?.active && (
                 <Card title="기관 등록 신청" subtitle="소속원에게 자격을 발급하려는 기관이 운영자에게 신청합니다">
                   <IssuerForm onSent={reload} pending={pendingIssuer} />
                 </Card>

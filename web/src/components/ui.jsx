@@ -162,6 +162,16 @@ export function useLoad(fn, deps = []) {
   return { ...state, reload };
 }
 
+/// 화면이 보이는 동안 ms마다 조용히 다시 불러온다 (승인·거절, 역할 변화가 새로 고침 없이 보이게)
+export function usePoll(reload, ms = 5000) {
+  useEffect(() => {
+    const t = setInterval(() => {
+      if (!document.hidden) reload(true);
+    }, ms);
+    return () => clearInterval(t);
+  }, [reload, ms]);
+}
+
 export function Loadable({ state, children }) {
   if (state.loading && !state.data) {
     return (
@@ -263,6 +273,7 @@ export function CredentialStatusBadge({ status }) {
     NotYetValid: ["warn", "시작 전"],
     Expired: ["warn", "만료"],
     Revoked: ["danger", "폐기"],
+    BeforeReinstatement: ["danger", "기관 재등록 전 자격"],
     WrongDomain: ["danger", "다른 서비스용"],
     Malformed: ["danger", "형식 오류"],
   };

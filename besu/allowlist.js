@@ -1,4 +1,4 @@
-// 계정 허용 목록(permissions_config.toml)을 루트 .env의 시연용 계정으로 만든다. (선택 기능, SPEC 9.2/12번 7단계)
+// 계정 허용 목록(permissions_config.toml)을 루트 .env의 시연용 계정으로 만든다. (선택 기능)
 // 사용: node besu/allowlist.js   → 켜기: npm run besu:allowlist:on / 끄기: npm run besu:allowlist:off
 const fs = require("fs");
 const path = require("path");

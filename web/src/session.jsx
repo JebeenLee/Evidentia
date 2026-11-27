@@ -29,6 +29,23 @@ export function SessionProvider({ children }) {
     return () => window.removeEventListener("evidentia:unauthorized", onUnauthorized);
   }, [refresh]);
 
+  // 로그인 중에는 역할을 주기적으로 다시 확인한다 (기관 등록·해제, 자격 폐기가 새로 고침 없이 반영).
+  // 일시적인 네트워크 오류로는 로그아웃시키지 않는다. 세션이 끝나면 api가 401 이벤트를 보낸다.
+  const loggedIn = state.status === "in";
+  useEffect(() => {
+    if (!loggedIn) return;
+    const t = setInterval(async () => {
+      if (document.hidden || !getToken()) return;
+      try {
+        const me = await api("/api/me");
+        setState((s) => (s.status === "in" && JSON.stringify(s.me) !== JSON.stringify(me) ? { ...s, me } : s));
+      } catch {
+        // 무시
+      }
+    }, 10000);
+    return () => clearInterval(t);
+  }, [loggedIn]);
+
   useEffect(() => {
     if (!hasWallet()) return;
     const onAccounts = (accs) => setAccount(accs?.[0] ? ethers.getAddress(accs[0]) : null);

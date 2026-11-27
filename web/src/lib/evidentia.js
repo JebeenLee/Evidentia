@@ -33,7 +33,7 @@ export const DELEGATE = {
 };
 
 // 컨트랙트 checkCredential의 CredentialStatus 순서
-export const CREDENTIAL_STATUS = ["Valid", "IssuerNotActive", "BadSignature", "RoleNotPermitted", "NotYetValid", "Expired", "Revoked"];
+export const CREDENTIAL_STATUS = ["Valid", "IssuerNotActive", "BadSignature", "RoleNotPermitted", "NotYetValid", "Expired", "Revoked", "BeforeReinstatement"];
 
 export const VC_TYPE = "EvidentiaCaseCredential";
 export const PROOF_TYPE = "EvidentiaEip712Signature";

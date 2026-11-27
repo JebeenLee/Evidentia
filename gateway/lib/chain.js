@@ -27,7 +27,7 @@ export async function blockTime(n) {
 
 export async function issuerInfo(address) {
   if (!address || address === ZERO) return null;
-  const [name, roleMask, registeredAt, removedAt] = await evidentia.getIssuer(address);
+  const [[name, roleMask, registeredAt, removedAt], reinstatedAt] = await Promise.all([evidentia.getIssuer(address), evidentia.reinstatedAt(address)]);
   if (registeredAt === 0n) return { address, did: didOf(address), name: null, registered: false };
   return {
     address,
@@ -37,6 +37,7 @@ export async function issuerInfo(address) {
     roles: [1, 2, 3].filter((r) => Number(roleMask) & (1 << r)).map((r) => E.ROLE_NAME[r]),
     registeredAt: Number(registeredAt),
     removedAt: Number(removedAt),
+    reinstatedAt: Number(reinstatedAt), // 0이 아니면 재등록한 기관. 이보다 앞서 효력이 시작되는 자격은 무효
     active: removedAt === 0n,
     registered: true,
   };
@@ -44,7 +45,8 @@ export async function issuerInfo(address) {
 
 export async function listIssuers() {
   const logs = await evidentia.queryFilter(evidentia.filters.IssuerRegistered(), 0, "latest");
-  return Promise.all(logs.map((l) => issuerInfo(l.args.issuer)));
+  const addresses = [...new Set(logs.map((l) => l.args.issuer))]; // 재등록하면 같은 기관의 이벤트가 또 생긴다
+  return Promise.all(addresses.map((a) => issuerInfo(a)));
 }
 
 // ---------- 신원과 자격 ----------
@@ -80,20 +82,65 @@ export async function inspectVc(vc) {
   return { ok: status === "Valid", status, cred, signature, digest, caseName: vc.credentialSubject?.case?.name ?? null };
 }
 
-/// 기록에 쓰인 자격의 상태. 기록 당시(블록 시각)와 현재를 나눠 본다.
-/// 이벤트에는 다이제스트만 있으므로, 발급 기관의 키 교체로 무효가 된 경우는 여기서 알 수 없다.
-export async function credentialStatusAt(issuerAddr, digest) {
+// ---------- 기록에 쓰인 자격의 지금 상태 ----------
+
+const txCalls = new Map();
+/// 기록을 남긴 트랜잭션의 입력(함수와 인자). Evidentia를 직접 부른 트랜잭션만 해석한다
+async function txCall(hash) {
+  if (!txCalls.has(hash)) {
+    let call = null;
+    try {
+      const tx = await provider.getTransaction(hash);
+      if (tx?.to && tx.to.toLowerCase() === EVIDENTIA_ADDRESS.toLowerCase()) call = evidentia.interface.parseTransaction({ data: tx.data, value: tx.value });
+    } catch {
+      call = null;
+    }
+    txCalls.set(hash, call);
+  }
+  return txCalls.get(hash);
+}
+
+const plainCred = (c) => ({ id: c.id, issuer: c.issuer, subject: c.subject, role: c.role, caseId: c.caseId, validFrom: c.validFrom, validUntil: c.validUntil });
+
+/// 트랜잭션 입력에서 그 기록이 쓴 자격과 서명을 꺼낸다 (which: "main" | "witness")
+async function credentialOf(txHash, which) {
+  const call = await txCall(txHash);
+  if (!call) return null;
+  if (which === "witness") return call.name === "registerEvidence" ? { cred: plainCred(call.args.witness.cred), sig: call.args.witness.credSignature } : null;
+  if (!["registerEvidence", "offerTransfer", "acceptTransfer", "attachReport"].includes(call.name)) return null;
+  return { cred: plainCred(call.args.cred), sig: call.args.sig };
+}
+
+/// 기록에 쓰인 자격의 상태. 기록 당시는 유효했다(그 블록에서 컨트랙트 검사를 통과했다).
+/// 지금 상태는 트랜잭션 입력의 자격과 서명으로 checkCredential을 다시 불러 정한다.
+/// 그래서 폐기, 기관 해제, 만료, 재등록 전 자격, 역할 변경, 발급 기관의 키 교체(서명 무효)가 모두 반영된다.
+/// 트랜잭션 입력을 읽지 못하면 이벤트로 알 수 있는 폐기와 기관 해제만 반영한다(source: "events").
+export async function credentialStatusAt(issuerAddr, digest, txHash, which = "main") {
   const issuer = await issuerInfo(issuerAddr);
   const revokedAt = Number(await evidentia.revokedAt(digest));
   const removedAt = issuer?.removedAt || 0;
-  const atRecord = true; // 기록이 체인에 남았다는 것은 그 블록에서 컨트랙트 검사를 통과했다는 뜻
+  let currentStatus = null;
+  let validUntil = null;
+  const pair = txHash ? await credentialOf(txHash, which) : null;
+  if (pair) {
+    const [st, d] = await evidentia.checkCredential(pair.cred, pair.sig);
+    if (d === digest) {
+      currentStatus = E.CREDENTIAL_STATUS[Number(st)];
+      validUntil = Number(pair.cred.validUntil);
+    }
+  }
+  const source = currentStatus ? "transaction" : "events";
+  if (!currentStatus) currentStatus = removedAt ? "IssuerNotActive" : revokedAt ? "Revoked" : "Valid";
   return {
     issuer,
     digest,
     revokedAt,
     removedAt,
-    atRecord,
-    currentlyValid: revokedAt === 0 && removedAt === 0,
+    validUntil,
+    atRecord: true,
+    currentStatus,
+    source,
+    currentlyValid: currentStatus === "Valid",
   };
 }
 
@@ -134,10 +181,10 @@ export async function readHistory(id) {
   rows.sort((a, b) => a.blockNumber - b.blockNumber || a.logIndex - b.logIndex);
   for (const r of rows) {
     r.time = await blockTime(r.blockNumber);
-    r.cred = r.args.credDigest ? await credentialStatusAt(r.args.issuer, r.args.credDigest, r.time) : null;
+    r.cred = r.args.credDigest ? await credentialStatusAt(r.args.issuer, r.args.credDigest, r.txHash) : null;
     r.witness =
       r.name === "EvidenceRegistered" && r.args.witness !== ZERO
-        ? { address: r.args.witness, did: didOf(r.args.witness), ...(await credentialStatusAt(r.args.witnessIssuer, r.args.witnessCredDigest, r.time)) }
+        ? { address: r.args.witness, did: didOf(r.args.witness), ...(await credentialStatusAt(r.args.witnessIssuer, r.args.witnessCredDigest, r.txHash, "witness")) }
         : null;
   }
   return rows;

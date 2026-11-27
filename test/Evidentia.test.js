@@ -367,6 +367,42 @@ describe("Evidentia", function () {
     });
   });
 
+  describe("발급 기관 재등록 (개정 F)", function () {
+    it("활성 기관은 다시 등록할 수 없고, 해제된 기관은 새 이름·역할로 재등록된다", async function () {
+      const f = await loadFixture(deployFixture);
+      await expect(f.ev.registerIssuer(f.issuerA.address, "포렌식 업체 A", 2)).to.be.revertedWithCustomError(f.ev, "IssuerAlreadyRegistered");
+      await f.ev.removeIssuer(f.issuerA.address);
+      const tx = await f.ev.registerIssuer(f.issuerA.address, "포렌식 업체 A (재등록)", E.roleMask(E.ROLE.HANDLER));
+      const ts = BigInt((await ethers.provider.getBlock((await tx.wait()).blockNumber)).timestamp);
+      await expect(tx).to.emit(f.ev, "IssuerRegistered").withArgs(f.issuerA.address, "포렌식 업체 A (재등록)", E.roleMask(E.ROLE.HANDLER), ts);
+      const [name, roleMask, registeredAt, removedAt] = await f.ev.getIssuer(f.issuerA.address);
+      expect([name, Number(roleMask), registeredAt, removedAt]).to.deep.equal(["포렌식 업체 A (재등록)", E.roleMask(E.ROLE.HANDLER), ts, 0n]);
+      expect(await f.ev.isActiveIssuer(f.issuerA.address)).to.equal(true);
+      expect(await f.ev.reinstatedAt(f.issuerA.address)).to.equal(ts);
+      expect(await f.ev.reinstatedAt(f.issuerB.address)).to.equal(0n);
+      await expect(f.ev.registerIssuer(f.issuerA.address, "X", 2)).to.be.revertedWithCustomError(f.ev, "IssuerAlreadyRegistered");
+    });
+
+    it("해제 전에 발급한 자격은 재등록 뒤에도 무효(BeforeReinstatement), 재등록 뒤 효력이 시작되는 자격만 쓸 수 있다", async function () {
+      const f = await loadFixture(deployFixture);
+      await f.register(); // 해제 전 기록
+      await f.ev.removeIssuer(f.issuerA.address);
+      const tx = await f.ev.registerIssuer(f.issuerA.address, "포렌식 업체 A", E.roleMask(E.ROLE.HANDLER, E.ROLE.WITNESS));
+      const ts = BigInt((await ethers.provider.getBlock((await tx.wait()).blockNumber)).timestamp);
+      const st = async (p) => E.CREDENTIAL_STATUS[Number((await f.ev.checkCredential(p.cred, p.sig))[0])];
+      expect(await st(f.analystCred)).to.equal("BeforeReinstatement");
+      await expect(f.offer()).to.be.revertedWithCustomError(f.ev, "CredentialBeforeReinstatement");
+      // 효력 시작을 과거로 적어 다시 서명해도 재등록 전이면 무효
+      const backdated = await f.issue(f.issuerA, f.analyst, { validFrom: ts - 1n });
+      expect(await st(backdated)).to.equal("BeforeReinstatement");
+      const fresh = await f.issue(f.issuerA, f.analyst, { validFrom: ts });
+      expect(await st(fresh)).to.equal("Valid");
+      await f.offer(E.randomNonce(), f.officer, f.analyst, fresh);
+      expect((await f.ev.evidences(f.id)).pendingTo).to.equal(f.officer.address);
+      expect(await f.ev.queryFilter(f.ev.filters.IssuerRemoved(f.issuerA.address))).to.have.length(1);
+    });
+  });
+
   describe("14. 다른 컨트랙트에서의 서명 재사용", function () {
     it("다른 주소에 배포한 Evidentia에서는 같은 서명이 InvalidCredentialSignature", async function () {
       const f = await loadFixture(deployFixture);

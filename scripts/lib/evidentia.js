@@ -34,7 +34,7 @@ const DELEGATE = {
 };
 
 // 컨트랙트 checkCredential의 CredentialStatus 순서
-const CREDENTIAL_STATUS = ["Valid", "IssuerNotActive", "BadSignature", "RoleNotPermitted", "NotYetValid", "Expired", "Revoked"];
+const CREDENTIAL_STATUS = ["Valid", "IssuerNotActive", "BadSignature", "RoleNotPermitted", "NotYetValid", "Expired", "Revoked", "BeforeReinstatement"];
 
 const VC_TYPE = "EvidentiaCaseCredential";
 const PROOF_TYPE = "EvidentiaEip712Signature";

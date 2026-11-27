@@ -5,7 +5,7 @@ import { api } from "../lib/api";
 import { CHAIN_ID } from "../lib/config";
 import { parseDid, roleMask, ROLE } from "../lib/evidentia";
 import { evidentiaWith } from "../lib/wallet";
-import { ActionStatus, Alert, Badge, Card, Did, Empty, Field, Loadable, PageHeader, fmtTime, sendTx, useAction, useLoad } from "../components/ui";
+import { ActionStatus, Alert, Badge, Card, Did, Empty, Field, Loadable, PageHeader, fmtTime, sendTx, useAction, useLoad, usePoll } from "../components/ui";
 import { ReviewItem } from "../components/applications";
 
 const ROLES = [
@@ -46,6 +46,7 @@ export default function IssuersPage() {
   const [roles, setRoles] = useState(["handler"]);
   const [editing, setEditing] = useState(null);
   const apps = useLoad(() => api("/api/applications"), []);
+  usePoll(apps.reload);
   const [fromApp, setFromApp] = useState(null);
 
   let addr = null;
@@ -73,6 +74,15 @@ export default function IssuersPage() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
+  function reinstate(i) {
+    setTarget(i.did);
+    setName(i.name);
+    setRoles(i.roles);
+    setFromApp(null);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+  const removedTarget = addr && issuers.data?.find((i) => i.address === addr && !i.active);
+
   const register = () =>
     run("발급 기관 등록", (ev) => ev.registerIssuer(addr, name.trim(), maskOf(roles))).then((r) => {
       if (!r) return;
@@ -93,6 +103,11 @@ export default function IssuersPage() {
             </button>
           </Alert>
         )}
+        {removedTarget && (
+          <Alert tone="warn" title={`해제된 기관입니다: ${removedTarget.name}`}>
+            다시 등록하면 해제 전에 발급한 자격은 무효로 남습니다. 재등록 뒤에 효력이 시작되는 자격만 쓸 수 있으니, 소속원은 자격을 새로 받아야 합니다.
+          </Alert>
+        )}
         <div className="grid two">
           <Field label="기관 DID 또는 주소" error={addrError}>
             <input value={target} onChange={(e) => setTarget(e.target.value)} placeholder={`did:ethr:0x${CHAIN_ID.toString(16)}:0x…`} />
@@ -109,7 +124,7 @@ export default function IssuersPage() {
           disabled={!addr || !name.trim() || !roles.length || action.busy}
           onClick={register}
         >
-          등록
+          {removedTarget ? "다시 등록" : "등록"}
         </button>
         <ActionStatus status={action.status} />
       </Card>
@@ -176,7 +191,10 @@ export default function IssuersPage() {
                           ))
                         )}
                       </td>
-                      <td className="small">{fmtTime(i.registeredAt)}</td>
+                      <td className="small">
+                        {fmtTime(i.registeredAt)}
+                        {i.reinstatedAt > 0 && <> (재등록)</>}
+                      </td>
                       <td>{i.active ? <Badge tone="ok">활성</Badge> : <Badge tone="danger">해제 {fmtTime(i.removedAt)}</Badge>}</td>
                       <td className="row-gap">
                         {i.active && (
@@ -188,13 +206,18 @@ export default function IssuersPage() {
                               className="link danger"
                               disabled={action.busy}
                               onClick={() =>
-                                window.confirm(`${i.name}을(를) 해제하면 이 기관이 발급한 모든 자격이 즉시 무효가 됩니다. 계속할까요?`) &&
+                                window.confirm(`${i.name}을(를) 해제하면 이 기관이 발급한 모든 자격이 즉시 무효가 됩니다. 나중에 다시 등록해도 해제 전 자격은 되살아나지 않습니다. 계속할까요?`) &&
                                 run("기관 해제", (ev) => ev.removeIssuer(i.address))
                               }
                             >
                               해제
                             </button>
                           </>
+                        )}
+                        {!i.active && (
+                          <button className="link" disabled={action.busy} onClick={() => reinstate(i)}>
+                            다시 등록
+                          </button>
                         )}
                       </td>
                     </tr>

@@ -136,14 +136,24 @@ function EvidenceView({ d, reload }) {
   );
 }
 
+// 기록 당시에는 컨트랙트 검사를 통과했으므로, 지금 서명이 무효라면 발급 기관의 키가 바뀐 것이다
+const NOW_LABEL = {
+  BadSignature: "서명 무효 (발급 기관 키 교체·위임 만료)",
+  RoleNotPermitted: "기관 역할 변경으로 허용 안 됨",
+  BeforeReinstatement: "기관 재등록 전 자격",
+};
+
 function CredState({ c }) {
   if (!c) return null;
+  const st = c.currentStatus;
   return (
     <span className="cred-state">
       자격 발급 <Did value={c.issuer?.address} name={c.issuer?.name} /> · 기록 당시 <Badge tone="ok">유효</Badge> · 지금{" "}
-      {c.currentlyValid && <Badge tone="ok">유효</Badge>}
+      {st === "Valid" && <Badge tone="ok">유효</Badge>}
       {c.revokedAt > 0 && <Badge tone="danger">폐기 {fmtTime(c.revokedAt)}</Badge>}
-      {c.removedAt > 0 && <Badge tone="danger">기관 해제 {fmtTime(c.removedAt)}</Badge>}
+      {st === "IssuerNotActive" && <Badge tone="danger">기관 해제 {c.removedAt > 0 && fmtTime(c.removedAt)}</Badge>}
+      {st === "Expired" && <Badge tone="warn">만료 {c.validUntil && fmtTime(c.validUntil)}</Badge>}
+      {NOW_LABEL[st] && <Badge tone="danger">{NOW_LABEL[st]}</Badge>}
     </span>
   );
 }
