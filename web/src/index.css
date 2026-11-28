@@ -797,3 +797,22 @@ textarea {
   flex: 1;
   min-width: 0;
 }
+
+table.chain-check {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 12px 0;
+}
+table.chain-check th,
+table.chain-check td {
+  text-align: left;
+  padding: 8px 10px;
+  border-bottom: 1px solid #eef0f5;
+}
+ol.chain-record {
+  margin: 8px 0 0;
+  padding-left: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}

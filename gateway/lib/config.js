@@ -11,6 +11,15 @@ export const PUBLIC_ORIGIN = env.GATEWAY_ORIGIN || `http://localhost:${PORT}`;
 export const DOMAIN = new URL(PUBLIC_ORIGIN).host;
 // 노드 RPC는 기관 내부망 전용이라는 가정. 게이트웨이만 직접 붙는다.
 export const NODE_RPC = env.NODE_RPC_URL || "http://127.0.0.1:8545";
+// 기록 확인(여러 기관 노드 비교)에 쓰는 노드 목록. "이름=URL" 쉼표 목록
+export const NODE_RPCS = (env.NODE_RPCS || "police=http://127.0.0.1:8545,prosecution=http://127.0.0.1:8546,court=http://127.0.0.1:8547,forensic-lab=http://127.0.0.1:8548")
+  .split(",")
+  .map((x) => x.trim())
+  .filter(Boolean)
+  .map((x) => {
+    const i = x.indexOf("=");
+    return { name: x.slice(0, i), url: x.slice(i + 1) };
+  });
 export const CHAIN_ID = Number(env.CHAIN_ID || 20261);
 // 웹 화면의 출처. /api는 이 출처에서만 부를 수 있다.
 export const WEB_ORIGINS = (env.WEB_ORIGINS || "http://localhost:5173,http://127.0.0.1:5173").split(",");

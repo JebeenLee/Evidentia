@@ -178,10 +178,17 @@ async function main() {
   check("취급자: 자기 사건이 목록에 보임", hCases.body?.some((c) => c.caseId === caseId && c.name === caseName));
   const hEv = await api(hToken, "GET", `/api/evidence/${id}`);
   check("취급자: 증거 상태와 이력 조회", hEv.status === 200 && hEv.body.history.length === 1 && hEv.body.state.custodian === handler.address);
+  const hv = await api(hToken, "GET", `/api/evidence/${id}/verify`);
+  check("기록 확인: 기관 노드 4개가 모두 응답하고 기록이 같음", hv.status === 200 && hv.body.total === 4 && hv.body.allAgree === true, `${hv.body?.agreeing}/${hv.body?.total}`);
+  check(
+    "기록 확인: 노드가 돌려준 기록(거래 해시)이 이력과 같음",
+    hv.body?.record?.length === hEv.body.history.length && hv.body.record.every((e, i) => e.txHash === hEv.body.history[i].txHash && /^0x[0-9a-f]{64}$/.test(e.blockHash)),
+  );
   const oCases = await api(oToken, "GET", "/api/cases");
   check("자격 없는 사람: 사건 목록이 비어 있음", oCases.status === 200 && oCases.body.length === 0);
   const oEv = await api(oToken, "GET", `/api/evidence/${id}`);
   check("자격 없는 사람: 증거 조회는 404 (있는지도 알려주지 않음)", oEv.status === 404);
+  check("자격 없는 사람: 기록 확인도 404", (await api(oToken, "GET", `/api/evidence/${id}/verify`)).status === 404);
   const oCase = await api(oToken, "GET", `/api/cases/${caseId}/evidence`);
   check("자격 없는 사람: 사건 증거 목록은 403", oCase.status === 403);
   const noToken = await api(null, "GET", `/api/cases`);

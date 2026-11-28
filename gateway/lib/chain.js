@@ -3,7 +3,7 @@ import { createRequire } from "node:module";
 import { ethers } from "ethers";
 import { Resolver } from "did-resolver";
 import { getResolver } from "ethr-did-resolver";
-import { NODE_RPC, CHAIN_ID, EVIDENTIA_ADDRESS, REGISTRY_ADDRESS, EVIDENTIA_ABI, REGISTRY_ABI } from "./config.js";
+import { NODE_RPC, NODE_RPCS, CHAIN_ID, EVIDENTIA_ADDRESS, REGISTRY_ADDRESS, EVIDENTIA_ABI, REGISTRY_ABI } from "./config.js";
 
 const require = createRequire(import.meta.url);
 export const E = require("../../scripts/lib/evidentia.js");
@@ -226,4 +226,56 @@ export async function evidenceFor(identity) {
 
 export async function isOperator(identity) {
   return (await evidentia.operator()) === identity;
+}
+
+// ---------- 기관 노드끼리 기록 비교 (블록체인 기록 확인) ----------
+
+const nodeClients = NODE_RPCS.map(({ name, url }) => {
+  const p = new ethers.JsonRpcProvider(url, CHAIN_ID, { staticNetwork: true, batchMaxCount: 1 });
+  return { name, provider: p, evidentia: new ethers.Contract(EVIDENTIA_ADDRESS, EVIDENTIA_ABI, p) };
+});
+
+const withTimeout = (promise, ms) =>
+  Promise.race([promise, new Promise((_, reject) => setTimeout(() => reject(new Error("timeout")), ms))]);
+
+async function nodeRecord(n, id) {
+  const latestBlock = await n.provider.getBlockNumber();
+  const events = [];
+  for (const name of EVENT_NAMES) {
+    const logs = await n.evidentia.queryFilter(n.evidentia.filters[name](id), 0, "latest");
+    for (const l of logs) events.push({ name, blockNumber: l.blockNumber, logIndex: l.index, txHash: l.transactionHash, blockHash: l.blockHash });
+  }
+  events.sort((a, b) => a.blockNumber - b.blockNumber || a.logIndex - b.logIndex);
+  const e = await n.evidentia.evidences(id);
+  return { latestBlock, events, custodian: e.custodian, seq: Number(e.seq), pendingTo: e.pendingTo === ZERO ? null : e.pendingTo };
+}
+
+/// 노드마다 이 증거의 이벤트(이름·블록 번호·거래 해시·블록 해시)와 현재 상태를 직접 묻고 비교한다.
+/// 가장 많은 노드가 가진 기록을 기준으로, 노드마다 일치 여부를 붙인다. 응답이 없는 노드는 ok:false.
+export async function verifyAcrossNodes(id) {
+  const nodes = await Promise.all(
+    nodeClients.map(async (n) => {
+      try {
+        return { name: n.name, ok: true, ...(await withTimeout(nodeRecord(n, id), 5000)) };
+      } catch {
+        return { name: n.name, ok: false, error: "응답 없음" }; // 내부망 주소는 밖으로 알리지 않는다
+      }
+    }),
+  );
+  const sig = (x) => JSON.stringify([x.events.map((e) => [e.name, e.blockNumber, e.txHash, e.blockHash]), x.custodian, x.seq, x.pendingTo]);
+  const counts = new Map();
+  for (const x of nodes.filter((x) => x.ok)) counts.set(sig(x), (counts.get(sig(x)) || 0) + 1);
+  const majority = [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
+  for (const x of nodes) if (x.ok) x.matches = sig(x) === majority;
+  const responded = nodes.filter((x) => x.ok).length;
+  const agreeing = nodes.filter((x) => x.ok && x.matches).length;
+  return {
+    checkedAt: Math.floor(Date.now() / 1000),
+    total: nodes.length,
+    responded,
+    agreeing,
+    allAgree: responded === nodes.length && agreeing === nodes.length,
+    record: majority ? nodes.find((x) => x.ok && x.matches).events : [],
+    nodes: nodes.map(({ events, ...rest }) => ({ ...rest, eventCount: events ? events.length : null })),
+  };
 }

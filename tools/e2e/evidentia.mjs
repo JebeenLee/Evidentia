@@ -313,6 +313,11 @@ try {
   assert(/폐기/.test(items[0]) && /기록 당시/.test(items[0]), "등록 줄: 기록 당시 유효 / 지금 폐기");
   assert(!items[0].includes("현재 보관자"), "이력 표시 확인");
   await snap(viewer.page, "viewer-history");
+  await viewer.page.getByRole("button", { name: "노드에서 직접 확인" }).click();
+  await viewer.page.getByText("기관 노드 4개의 기록이 모두 같습니다").waitFor({ timeout: 20000 });
+  assert((await viewer.page.locator("table.chain-check tbody tr", { hasText: "일치" }).count()) === 4, "블록체인 기록 확인: 노드 4개 모두 '일치'");
+  assert((await viewer.page.locator("ol.chain-record li").count()) === 4, "노드가 돌려준 기록 4건 (등록·인계 요청·수신 확인·보고서)");
+  await snap(viewer.page, "viewer-chain-check");
 
   log("\n[13] 분석가: 폐기된 자격 → 세션에서 취급자 역할이 사라짐");
   await analyst.page.goto(`${WEB}#/`);
