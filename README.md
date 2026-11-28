@@ -49,6 +49,22 @@ tools/e2e/                   웹 화면 자동 테스트 (Playwright)
 
 필요한 것: Node.js 24, Docker Desktop(Compose v2 포함). 브라우저 시연에는 MetaMask가 필요하다.
 
+**빠른 시작** (저장소를 새로 받은 컴퓨터에서 아래 순서대로 끝까지 실행되는 것을 확인했다)
+
+```
+git clone https://github.com/JebeenLee/Evidentia.git && cd Evidentia
+npm install && npm run gateway:install && npm --prefix web install
+npm test                     # 42 passing (Docker 없이 됨)
+npm run besu:generate        # 처음 한 번: 노드 키·제네시스·시연 계정(.env)
+npm run besu:up              # Besu 노드 4개 (약 80초)
+npm run deploy:besu          # 컨트랙트 배포 + web/.env
+npm run gateway              # 터미널 1 (계속 켜 둔다)
+npm run demo:setup           # 터미널 2: 발급 기관 등록, 시연 자격·증거 파일
+cd web && npm run dev        # 터미널 2: http://localhost:5173
+```
+
+그다음 MetaMask 설정은 아래 8번을 따른다. 각 단계의 설명은 1~8번에 있다.
+
 ### 1. 설치
 
 ```
@@ -56,8 +72,14 @@ npm install                  # 컨트랙트, 테스트, 스크립트
 npm run gateway:install      # 게이트웨이
 npm --prefix web install     # 웹
 npm run storage:install      # (선택) 저장소 서버
-npm --prefix tools/e2e install   # (선택) 화면 자동 테스트
 ```
+
+- `npm warn install-scripts ... keccak, secp256k1` 경고가 나와도 된다. 네이티브 빌드를 건너뛰어도 JavaScript 구현으로 동작한다(테스트로 확인).
+- **(선택) 화면 자동 테스트**(`tools/e2e/evidentia.mjs`)를 돌릴 때만 아래를 설치한다. 테스트용 Chromium(수백 MB)을 받는다. 서비스와 시연에는 필요 없다(시연은 평소 쓰는 Chrome + MetaMask).
+  ```
+  npm --prefix tools/e2e install
+  npx --prefix tools/e2e playwright install chromium
+  ```
 
 ### 2. 테스트
 
