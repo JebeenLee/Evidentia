@@ -1,0 +1,75 @@
+# CI: 푸시와 풀 리퀘스트마다 컨트랙트 테스트, 웹 린트·빌드, 서버 문법 검사를 돌린다.
+# Besu가 필요한 확인(gateway:check, 화면 테스트)은 로컬에서 한다.
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  contracts:
+    name: 컨트랙트 테스트
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx hardhat test
+
+  web:
+    name: 웹 린트·빌드
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            web/package-lock.json
+      # 웹은 ../artifacts의 ABI를 가져오므로 먼저 컴파일한다
+      - run: npm ci
+      - run: npx hardhat compile
+      - run: npm ci
+        working-directory: web
+      - run: npm run lint
+        working-directory: web
+      - run: npm run build
+        working-directory: web
+        env:
+          VITE_GATEWAY_URL: http://localhost:4000
+          VITE_CHAIN_ID: "20261"
+
+  servers:
+    name: 게이트웨이·저장소 서버 문법 검사
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            gateway/package-lock.json
+            storage/package-lock.json
+      - run: npm ci
+        working-directory: gateway
+      - run: npm ci
+        working-directory: storage
+      - name: node --check
+        run: |
+          for f in gateway/server.js gateway/check.js gateway/lib/*.js gateway/routes/*.js storage/*.js; do
+            node --check "$f"
+          done

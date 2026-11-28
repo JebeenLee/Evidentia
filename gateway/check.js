@@ -89,6 +89,21 @@ async function main() {
   ]);
   check("배치 안의 거부 메서드도 거부", batch[0].result && batch[1].error?.code === -32601);
 
+  // 가스 추정·전송으로 상태를 읽어 내는 우회: 받는 주소가 우리 컨트랙트가 아니면 거부
+  const readerCode = "0x63" + ethers.id("operator()").slice(2, 10) + "60e01b600052" + "6020600060046000" + "73" + C.EVIDENTIA_ADDRESS.slice(2).toLowerCase() + "5afa50" + "60206000fd";
+  const est = await rpc({ jsonrpc: "2.0", id: 6, method: "eth_estimateGas", params: [{ data: readerCode }] });
+  check("계약 생성 코드로 가스 추정(상태 읽기 우회)은 거부", est.error?.code === -32602 && !est.error?.data, est.error?.message);
+  const estOther = await rpc({ jsonrpc: "2.0", id: 7, method: "eth_estimateGas", params: [{ to: ethers.Wallet.createRandom().address, data: "0x" }] });
+  check("다른 주소로 보내는 가스 추정은 거부", estOther.error?.code === -32602);
+  const estOk = await rpc({ jsonrpc: "2.0", id: 8, method: "eth_estimateGas", params: [{ to: C.EVIDENTIA_ADDRESS, data: ev.interface.encodeFunctionData("cancelTransfer", [ethers.ZeroHash]) }] });
+  check("Evidentia로 보내는 가스 추정은 통과 (되돌림 사유만 받음)", estOk.error?.code !== -32602 && estOk.error?.code !== -32601, estOk.error?.message ?? estOk.result);
+  const deployer = ethers.Wallet.createRandom();
+  const rawDeploy = await deployer.signTransaction({ chainId: C.CHAIN_ID, nonce: 0, gasLimit: 200000, gasPrice: 0, data: readerCode });
+  const dep = await rpc({ jsonrpc: "2.0", id: 9, method: "eth_sendRawTransaction", params: [rawDeploy] });
+  check("계약을 배포하는 트랜잭션은 거부", dep.error?.code === -32602, dep.error?.message);
+  const rawOther = await deployer.signTransaction({ chainId: C.CHAIN_ID, nonce: 0, gasLimit: 21000, gasPrice: 0, to: ethers.Wallet.createRandom().address });
+  check("다른 주소로 보내는 트랜잭션은 거부", (await rpc({ jsonrpc: "2.0", id: 10, method: "eth_sendRawTransaction", params: [rawOther] })).error?.code === -32602);
+
   // ---------- 준비: 확인용 기관과 사람 ----------
   const [issuerX, issuerY, handler, handler2, witness, viewer, outsider, newKey] = await fund(8);
   const caseName = `게이트웨이-확인-${Date.now()}`;

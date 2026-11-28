@@ -17,7 +17,7 @@ router.options("/rpc", (req, res) => {
 router.post("/rpc", rateLimit(1200), express.json({ limit: "512kb" }), async (req, res) => {
   res.setHeader("Access-Control-Allow-Origin", "*");
   const out = await handleRpc(req.body);
-  const denied = [].concat(out).filter((r) => r.error?.code === -32601);
+  const denied = [].concat(out).filter((r) => r.error?.code === -32601 || r.error?.code === -32602);
   if (denied.length) log("RPC 거부", denied.map((d) => d.error.message.split(": ")[1]).join(", "), req.ip);
   res.json(out);
 });
