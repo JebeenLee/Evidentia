@@ -335,6 +335,16 @@ input[type="file"] {
 .page-head p {
   margin: 6px 0 0;
 }
+.page-actions {
+  display: flex;
+  gap: 8px;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+/* 가로로 늘어선 줄 안에서 버튼이 좁아져 글자가 두 줄로 꺾이지 않게 */
+button {
+  flex-shrink: 0;
+}
 .grid {
   display: grid;
   gap: 16px;
@@ -448,6 +458,10 @@ ul.vc-pick li {
   justify-content: space-between;
   align-items: center;
   gap: 8px;
+}
+ul.vc-pick li > button {
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 ul.plain li:last-child,
 ul.vc-list li:last-child {
@@ -772,4 +786,14 @@ textarea {
 }
 .review-item .reject-row input {
   flex: 1;
+}
+
+.file-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.file-row input[type="file"] {
+  flex: 1;
+  min-width: 0;
 }

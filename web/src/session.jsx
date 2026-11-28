@@ -1,7 +1,7 @@
 // 로그인 상태. 역할은 게이트웨이가 체인에서 확인한 값(/api/me)만 쓴다.
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { ethers } from "ethers";
-import { api, getToken, logout as apiLogout } from "./lib/api";
+import { api, forgetToken, getToken, logout as apiLogout, switchToAccount } from "./lib/api";
 import { listVcs } from "./lib/vcstore";
 import { fromVerifiableCredential } from "./lib/evidentia";
 import { hasWallet } from "./lib/wallet";
@@ -24,7 +24,10 @@ export function SessionProvider({ children }) {
 
   useEffect(() => {
     refresh();
-    const onUnauthorized = () => setState({ status: "out", me: null, notice: "세션이 끝났습니다. 자격이 바뀌었거나 DID 키가 교체됐을 수 있습니다. 다시 로그인하세요." });
+    const onUnauthorized = () => {
+      forgetToken();
+      setState({ status: "out", me: null, notice: "세션이 끝났습니다. 자격이 바뀌었거나 DID 키가 교체됐을 수 있습니다. 다시 로그인하세요." });
+    };
     window.addEventListener("evidentia:unauthorized", onUnauthorized);
     return () => window.removeEventListener("evidentia:unauthorized", onUnauthorized);
   }, [refresh]);
@@ -45,6 +48,15 @@ export function SessionProvider({ children }) {
     }, 10000);
     return () => clearInterval(t);
   }, [loggedIn]);
+
+  // MetaMask에서 계정을 바꾸면: 그 계정으로 로그인해 둔 세션이 이 탭에 있으면 바로 넘어가고,
+  // 없으면 로그인 화면으로 간다 (새 계정이 연결된 상태라 서명 한 번이면 된다).
+  const signer = state.me?.signer ?? null;
+  useEffect(() => {
+    if (!account || account === signer) return;
+    const saved = switchToAccount(account); // 세션이 없으면 토큰이 비워진다
+    if (signer || saved) refresh(); // 로그인 중이었거나(→ 로그인 화면) 그 계정의 세션이 있으면(→ 그 세션)
+  }, [account, signer, refresh]);
 
   useEffect(() => {
     if (!hasWallet()) return;

@@ -105,7 +105,7 @@ async function login(a) {
   const connect = page.getByRole("button", { name: "MetaMask 연결" });
   if (await connect.isVisible().catch(() => false)) await connect.click();
   await page.getByText("연결됨").waitFor();
-  await page.getByRole("button", { name: /서명하고 로그인/ }).click();
+  await page.getByRole("button", { name: /서명 및 로그인/ }).click();
   await page.getByRole("heading", { name: "대시보드" }).waitFor();
   const roles = await page.locator(".topbar .badge").allInnerTexts();
   log(`— ${a.label} 로그인: 역할 ${roles.join(", ")}`);
@@ -189,16 +189,16 @@ try {
   log("  ✔ 내 신청 내역에 '대기'");
   await snap(analyst.page, "analyst-applied");
 
-  log("\n[3] 발급 기관 A: 신청을 검토해 발급");
+  log("\n[3] 발급 기관 A: 신청을 검토 및 발급");
   assert((await login(issuerA)).includes("발급 기관"), "발급 기관 역할로 로그인");
   await issuerA.page.getByText("검토할 신청 1건").waitFor();
   log("  ✔ 대시보드에 '검토할 신청 1건'");
   await go(issuerA, "/issue");
-  await issuerA.page.getByRole("button", { name: "검토해 발급" }).click();
+  await issuerA.page.getByRole("button", { name: "검토 및 발급" }).click();
   await issuerA.page.getByText("DID 확인됨").waitFor();
   assert((await field(issuerA.page, "받을 사람의 DID").locator("input").inputValue()) === analyst.did, "신청자 DID가 발급 폼에 채워짐");
   assert((await field(issuerA.page, "사건 이름").locator("input").inputValue()) === CASE, "사건 이름이 발급 폼에 채워짐");
-  await issuerA.page.getByRole("button", { name: "서명하고 보내기" }).click();
+  await issuerA.page.getByRole("button", { name: "서명 및 전송" }).click();
   await expectAction(issuerA.page, "자격 발급");
   await issuerA.page.getByText("신청을 승인하고").waitFor();
   await snap(issuerA.page, "issuer-issued");
@@ -224,7 +224,7 @@ try {
   await login(witness);
   assert((await acceptCredentials(witness)).includes("참관인"), "참관인 역할");
   await go(witness, "/witness");
-  await witness.page.getByRole("button", { name: "확인했고 서명합니다" }).click();
+  await witness.page.getByRole("button", { name: "확인 및 서명" }).click();
   await expectAction(witness.page, "참관 서명");
   await snap(witness.page, "witness-signed");
 
@@ -357,7 +357,7 @@ try {
   log("  ✔ 새로 고침 없이 신청한 기관 화면에 거절 사유가 보임");
   await applyOrg("디지털 포렌식 분석 업무 수행, 사업자 등록 서류 이메일로 제출함");
   await operator.page.reload();
-  await reviewCard.getByRole("button", { name: "검토해 등록" }).click();
+  await reviewCard.getByRole("button", { name: "검토 및 등록" }).click();
   assert((await field(operator.page, "기관 DID 또는 주소").locator("input").inputValue()) === newOrg.did, "신청한 DID가 등록 폼에 채워짐");
   await operator.page.locator(".card", { hasText: "발급 기관 등록" }).locator("label.check", { hasText: "참관인" }).locator("input").uncheck();
   await operator.page.getByRole("button", { name: "등록", exact: true }).click();
@@ -418,9 +418,9 @@ try {
   log("  ✔ 해제되자 기관 화면에서 발급 기관 역할이 사라짐 (새로 고침 없음)");
   await newOrg.page.locator(".card", { hasText: "기관 등록 신청" }).locator("textarea").waitFor({ timeout: 20000 });
   await applyOrg("해제 사유(서류 만료) 해소, 갱신 서류 제출");
-  await operator.page.locator(".card", { hasText: "기관 등록 신청" }).getByRole("button", { name: "검토해 등록" }).waitFor({ timeout: 20000 });
+  await operator.page.locator(".card", { hasText: "기관 등록 신청" }).getByRole("button", { name: "검토 및 등록" }).waitFor({ timeout: 20000 });
   log("  ✔ 운영자 화면에 재등록 신청이 새로 고침 없이 나타남");
-  await operator.page.locator(".card", { hasText: "기관 등록 신청" }).getByRole("button", { name: "검토해 등록" }).click();
+  await operator.page.locator(".card", { hasText: "기관 등록 신청" }).getByRole("button", { name: "검토 및 등록" }).click();
   await operator.page.getByText("해제된 기관입니다: 포렌식 업체 C").waitFor();
   log("  ✔ 해제된 기관이라는 경고와 '해제 전 자격은 무효로 남음' 안내");
   await operator.page.locator(".card", { hasText: "발급 기관 등록" }).getByRole("button", { name: "다시 등록", exact: true }).click();

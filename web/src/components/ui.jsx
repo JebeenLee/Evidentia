@@ -235,9 +235,15 @@ export async function sendTx(promise, report) {
 
 export function FilePicker({ label = "파일", hint, onLoaded, expectHash }) {
   const [info, setInfo] = useState(null);
+  const inputRef = useRef(null);
+  function clear() {
+    if (inputRef.current) inputRef.current.value = "";
+    setInfo(null);
+    onLoaded?.(null);
+  }
   async function onChange(e) {
     const file = e.target.files?.[0];
-    if (!file) return;
+    if (!file) return clear(); // 파일 창에서 취소하면 선택도 비운다
     setInfo({ name: file.name, hashing: true });
     const bytes = await readFileBytes(file);
     const hash = await sha256Hex(bytes);
@@ -248,7 +254,14 @@ export function FilePicker({ label = "파일", hint, onLoaded, expectHash }) {
   const mismatch = expectHash && info?.hash && info.hash !== expectHash;
   return (
     <Field label={label} hint={hint ?? "파일은 이 브라우저 안에서만 해시를 계산하고 어디로도 보내지 않습니다."}>
-      <input type="file" onChange={onChange} />
+      <span className="file-row">
+        <input type="file" ref={inputRef} onChange={onChange} />
+        {info && (
+          <button type="button" className="small ghost" onClick={clear} title="고른 파일을 비웁니다">
+            선택 해제
+          </button>
+        )}
+      </span>
       {info?.hashing && (
         <span className="field-hint">
           <Spinner /> 해시 계산 중…

@@ -87,7 +87,7 @@ function Request({ m, names, answered, onDone }) {
                 })
               }
             >
-              확인했고 서명합니다
+              확인 및 서명
             </button>
             <Field label="거절 사유">
               <input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="예: 현장에 없었음" />

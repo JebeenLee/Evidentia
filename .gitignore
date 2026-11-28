@@ -40,3 +40,6 @@ SPEC.md
 
 # 개인 개발 보조 스크립트
 tools/e2e/fresh.sh
+
+# 리허설 스크린샷 (개인 자료)
+rehearsal/

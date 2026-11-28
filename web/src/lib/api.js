@@ -1,9 +1,38 @@
 // 게이트웨이 API. 토큰은 탭을 닫으면 사라지도록 sessionStorage에 둔다.
+// 서명 키(MetaMask 계정)마다 세션 토큰을 따로 기억해서, MetaMask에서 계정을 바꾸면 그 계정의 세션으로 바로 넘어간다.
 import { GATEWAY } from "./config";
 
 const TOKEN_KEY = "evidentia.token";
+const TOKENS_KEY = "evidentia.tokens"; // { 서명 키(소문자): 토큰 }
+const readTokens = () => {
+  try {
+    return JSON.parse(sessionStorage.getItem(TOKENS_KEY) || "{}");
+  } catch {
+    return {};
+  }
+};
+const writeTokens = (m) => sessionStorage.setItem(TOKENS_KEY, JSON.stringify(m));
+
 export const getToken = () => sessionStorage.getItem(TOKEN_KEY);
-export const setToken = (t) => (t ? sessionStorage.setItem(TOKEN_KEY, t) : sessionStorage.removeItem(TOKEN_KEY));
+export function setToken(t, signer = null) {
+  if (t) sessionStorage.setItem(TOKEN_KEY, t);
+  else sessionStorage.removeItem(TOKEN_KEY);
+  if (t && signer) writeTokens({ ...readTokens(), [signer.toLowerCase()]: t });
+}
+
+/// 이 서명 키로 로그인해 둔 세션이 있으면 그 세션으로 바꾼다. 없으면 false (로그아웃 상태가 된다)
+export function switchToAccount(signer) {
+  const t = readTokens()[signer.toLowerCase()];
+  setToken(t || null);
+  return Boolean(t);
+}
+
+/// 지금 세션을 이 탭의 기억에서 지운다 (끝났거나 로그아웃한 세션)
+export function forgetToken(t = getToken()) {
+  if (!t) return;
+  writeTokens(Object.fromEntries(Object.entries(readTokens()).filter(([, v]) => v !== t)));
+  if (getToken() === t) setToken(null);
+}
 
 export class ApiError extends Error {
   constructor(status, message) {
@@ -45,13 +74,14 @@ export async function loginWithDid(signer, did, vcs) {
   const message = formatMessage({ ...ch, address: await signer.getAddress(), resources: [did, ...vcs.map((v) => v.id)] });
   const signature = await signer.signMessage(message);
   const res = await api("/auth/login", { method: "POST", body: { message, signature, credentials: vcs } });
-  setToken(res.token);
+  setToken(res.token, res.me.signer);
   return res;
 }
 
 export async function logout() {
+  const t = getToken();
   try {
     await api("/auth/logout", { method: "POST" });
   } catch {}
-  setToken(null);
+  forgetToken(t);
 }

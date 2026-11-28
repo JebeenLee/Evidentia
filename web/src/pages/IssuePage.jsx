@@ -134,7 +134,7 @@ export default function IssuePage() {
         </div>
         <div className="row-gap">
           <button className="primary" disabled={!ready || action.busy} onClick={issue}>
-            서명하고 보내기
+            서명 및 전송
           </button>
           {lastVc && (
             <button className="ghost" onClick={() => downloadJson(`credential-${lastVc.credentialSubject.role}-${lastVc.id.slice(-8)}.json`, lastVc)}>
@@ -152,7 +152,7 @@ export default function IssuePage() {
             const done = toReview.filter((a) => a.status !== "pending").slice(0, 5);
             return (
               <>
-                {pending.length === 0 ? <Empty>대기 중인 신청이 없습니다.</Empty> : pending.map((a) => <ReviewItem key={a.id} a={a} acceptLabel="검토해 발급" onAccept={acceptApplication} onChanged={() => apps.reload(true)} busy={action.busy} />)}
+                {pending.length === 0 ? <Empty>대기 중인 신청이 없습니다.</Empty> : pending.map((a) => <ReviewItem key={a.id} a={a} acceptLabel="검토 및 발급" onAccept={acceptApplication} onChanged={() => apps.reload(true)} busy={action.busy} />)}
                 {done.length > 0 && (
                   <details>
                     <summary className="muted small">최근 처리한 신청 {done.length}건</summary>

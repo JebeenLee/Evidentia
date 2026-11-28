@@ -80,10 +80,11 @@ function Shell() {
         </header>
         {s.keyMismatch && (
           <Alert tone="warn" title="MetaMask 계정이 로그인한 키와 다릅니다">
-            서명과 트랜잭션은 로그인한 키(<code>{s.me.signer}</code>)로 해야 합니다. MetaMask에서 계정을 바꾸거나 다시 로그인하세요.
+            계정을 바꾸는 중입니다. 화면이 그대로면 MetaMask에서 이 사이트에 연결된 계정인지 확인하세요. 서명과 트랜잭션은 로그인한 키(<code>{s.me.signer}</code>)로 합니다.
           </Alert>
         )}
-        <main className="content">
+        {/* 계정을 바꾸면 화면 상태(입력 중인 폼 등)를 새로 시작한다 */}
+        <main className="content" key={s.me.did + s.me.signer}>
           <Outlet />
         </main>
       </div>

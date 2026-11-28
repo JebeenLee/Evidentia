@@ -25,6 +25,13 @@ export async function connect() {
   return ethers.getAddress(account);
 }
 
+/// MetaMask의 계정 선택 창을 다시 띄운다 (이 사이트에 연결할 계정을 고르거나 더한다)
+export async function chooseAccounts() {
+  if (!hasWallet()) throw new Error("MetaMask가 설치되어 있지 않습니다.");
+  await window.ethereum.request({ method: "wallet_requestPermissions", params: [{ eth_accounts: {} }] });
+  return connect();
+}
+
 export async function currentAccount() {
   if (!hasWallet()) return null;
   const [account] = await window.ethereum.request({ method: "eth_accounts" });

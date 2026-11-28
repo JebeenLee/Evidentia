@@ -196,6 +196,8 @@ export default function RegisterPage() {
               const ev = await evidentiaWith(me.signer);
               const msg = await sendTx(ev.registerEvidence(file.hash, BigInt(acquiredAt), tool, target, cred.cred, cred.signature, witness), rep);
               setDone(evidenceIdOf(file.hash, caseIdOf(caseInfo.caseName)));
+              // 첨부한 참관 응답은 처리했으므로 읽음으로 (대시보드 할 일에서 빠진다)
+              if (reply && !reply.readAt) await api(`/api/messages/${reply.id}/read`, { method: "POST" }).catch(() => {});
               resetDraft();
               return msg;
             })

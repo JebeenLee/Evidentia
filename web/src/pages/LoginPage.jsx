@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Navigate } from "react-router";
 import { useSession } from "../session";
 import { CHAIN_ID } from "../lib/config";
-import { connect, getSigner, hasWallet } from "../lib/wallet";
+import { chooseAccounts, connect, getSigner, hasWallet } from "../lib/wallet";
 import { loginWithDid } from "../lib/api";
 import { addVc, listVcs, readJsonFile, removeVc } from "../lib/vcstore";
 import { didOf, parseDid } from "../lib/evidentia";
@@ -12,7 +12,9 @@ import { VcSummary } from "../components/vc";
 
 export default function LoginPage() {
   const s = useSession();
-  const [key, setKey] = useState(null);
+  // MetaMask에서 이미 연결된 계정이 있으면 그 계정을 바로 쓴다 (계정을 바꾸면 따라간다)
+  const [connected, setConnected] = useState(null);
+  const key = s.account ?? connected;
   const [customDid, setCustomDid] = useState(false);
   const [didText, setDidText] = useState("");
   const [vcs, setVcs] = useState([]);
@@ -45,7 +47,16 @@ export default function LoginPage() {
   async function onConnect() {
     setError(null);
     try {
-      setKey(await connect());
+      setConnected(await connect());
+    } catch (e) {
+      setError(explainError(e).message);
+    }
+  }
+
+  async function onChoose() {
+    setError(null);
+    try {
+      setConnected(await chooseAccounts());
     } catch (e) {
       setError(explainError(e).message);
     }
@@ -113,9 +124,17 @@ export default function LoginPage() {
           <div className="step-body">
             <strong>키 연결</strong>
             {key ? (
-              <p>
-                서명 키 <code>{key}</code> <Badge tone="ok">연결됨</Badge>
-              </p>
+              <>
+                <p>
+                  서명 키 <code>{key}</code> <Badge tone="ok">연결됨</Badge>
+                </p>
+                <p className="muted small">
+                  다른 계정으로 로그인하려면 MetaMask에서 계정을 바꾸세요.{" "}
+                  <button className="link" onClick={onChoose}>
+                    이 사이트에 연결할 계정 고르기
+                  </button>
+                </p>
+              </>
             ) : (
               <button onClick={onConnect} disabled={!hasWallet()}>
                 MetaMask 연결
@@ -190,7 +209,7 @@ export default function LoginPage() {
               <Spinner /> 서명하고 확인하는 중…
             </>
           ) : (
-            `서명하고 로그인 (자격 ${selected.size}개 제시)`
+            `서명 및 로그인 (자격 ${selected.size}개 제시)`
           )}
         </button>
         <p className="muted small">서명 메시지에는 로그인할 DID와 제시하는 자격의 id가 적힙니다. 트랜잭션이 아니므로 수수료가 들지 않습니다.</p>
