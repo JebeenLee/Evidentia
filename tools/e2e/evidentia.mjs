@@ -318,6 +318,20 @@ try {
   assert((await viewer.page.locator("table.chain-check tbody tr", { hasText: "일치" }).count()) === 4, "블록체인 기록 확인: 노드 4개 모두 '일치'");
   assert((await viewer.page.locator("ol.chain-record li").count()) === 4, "노드가 돌려준 기록 4건 (등록·인계 요청·수신 확인·보고서)");
   await snap(viewer.page, "viewer-chain-check");
+  // 메뉴의 "블록체인 기록 확인": 파일 + 사건 이름으로, 그리고 증거 ID로 찾기
+  await viewer.page.getByRole("link", { name: "블록체인 기록 확인" }).click();
+  await field(viewer.page, "증거 파일").locator("input[type=file]").setInputFiles(EVIDENCE);
+  await viewer.page.getByText("SHA-256").first().waitFor();
+  await field(viewer.page, "사건 이름").locator("input").fill(CASE);
+  await viewer.page.locator(".card", { hasText: "파일과 사건으로 찾기" }).getByRole("button", { name: "찾기" }).click();
+  await viewer.page.getByText("기관 노드 4개의 기록이 모두 같습니다").waitFor({ timeout: 20000 });
+  log("  ✔ 기록 확인 화면: 파일 + 사건 이름으로 찾으면 바로 노드 4개 비교 (모두 같음)");
+  await snap(viewer.page, "viewer-verify-page");
+  await viewer.page.goto(`${WEB}#/verify`);
+  await field(viewer.page, "증거 ID 또는 거래 해시").locator("input").fill(evidenceHash.split("/").pop());
+  await viewer.page.locator(".card", { hasText: "증거 ID 또는 거래 해시로 찾기" }).getByRole("button", { name: "찾기" }).click();
+  await viewer.page.getByText("기관 노드 4개의 기록이 모두 같습니다").waitFor({ timeout: 20000 });
+  log("  ✔ 기록 확인 화면: 증거 ID로 찾기");
 
   log("\n[13] 분석가: 폐기된 자격 → 세션에서 취급자 역할이 사라짐");
   await analyst.page.goto(`${WEB}#/`);

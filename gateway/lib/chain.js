@@ -228,6 +228,23 @@ export async function isOperator(identity) {
   return (await evidentia.operator()) === identity;
 }
 
+/// 거래 해시 → 그 거래가 남긴 Evidentia 증거 기록의 증거 ID (없으면 null)
+export async function evidenceOfTx(hash) {
+  const rc = await provider.getTransactionReceipt(hash);
+  if (!rc) return null;
+  for (const log of rc.logs) {
+    if (log.address.toLowerCase() !== EVIDENTIA_ADDRESS.toLowerCase()) continue;
+    let parsed = null;
+    try {
+      parsed = evidentia.interface.parseLog(log);
+    } catch {
+      parsed = null;
+    }
+    if (parsed && EVENT_NAMES.includes(parsed.name)) return { id: parsed.args.id, event: parsed.name, blockNumber: rc.blockNumber };
+  }
+  return null;
+}
+
 // ---------- 기관 노드끼리 기록 비교 (블록체인 기록 확인) ----------
 
 const nodeClients = NODE_RPCS.map(({ name, url }) => {

@@ -189,6 +189,10 @@ async function main() {
   const oEv = await api(oToken, "GET", `/api/evidence/${id}`);
   check("자격 없는 사람: 증거 조회는 404 (있는지도 알려주지 않음)", oEv.status === 404);
   check("자격 없는 사람: 기록 확인도 404", (await api(oToken, "GET", `/api/evidence/${id}/verify`)).status === 404);
+  const byTx = await api(hToken, "GET", `/api/tx/${rc.hash}`);
+  check("거래 해시로 증거 찾기: 등록 거래 → 증거 ID", byTx.status === 200 && byTx.body.evidenceId === id && byTx.body.event === "EvidenceRegistered", byTx.body?.error);
+  check("거래 해시로 증거 찾기: 자격 없는 사람은 404", (await api(oToken, "GET", `/api/tx/${rc.hash}`)).status === 404);
+  check("거래 해시로 증거 찾기: 없는 거래는 404", (await api(hToken, "GET", `/api/tx/${ethers.hexlify(ethers.randomBytes(32))}`)).status === 404);
   const oCase = await api(oToken, "GET", `/api/cases/${caseId}/evidence`);
   check("자격 없는 사람: 사건 증거 목록은 403", oCase.status === 403);
   const noToken = await api(null, "GET", `/api/cases`);

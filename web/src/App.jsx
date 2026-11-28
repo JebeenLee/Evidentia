@@ -14,6 +14,7 @@ import RegisterPage from "./pages/RegisterPage";
 import TransfersPage from "./pages/TransfersPage";
 import WitnessPage from "./pages/WitnessPage";
 import ApplyPage from "./pages/ApplyPage";
+import VerifyPage from "./pages/VerifyPage";
 
 // 메뉴: roles 중 하나라도 있으면 보인다 (없으면 모두에게)
 const NAV = [
@@ -29,6 +30,7 @@ const NAV = [
   { to: "/register", label: "증거 등록", roles: ["handler"] },
   { to: "/transfers", label: "보관·인계", roles: ["handler"] },
   { to: "/witness", label: "참관 서명", roles: ["witness"] },
+  { to: "/verify", label: "블록체인 기록 확인", roles: ["operator", "handler", "witness", "viewer"] },
 ];
 
 function Shell() {
@@ -123,6 +125,8 @@ export default function App() {
             <Route path="register" element={<RequireRole roles={["handler"]}><RegisterPage /></RequireRole>} />
             <Route path="transfers" element={<RequireRole roles={["handler"]}><TransfersPage /></RequireRole>} />
             <Route path="witness" element={<RequireRole roles={["witness"]}><WitnessPage /></RequireRole>} />
+            <Route path="verify" element={<RequireRole roles={["operator", "handler", "witness", "viewer"]}><VerifyPage /></RequireRole>} />
+            <Route path="verify/:id" element={<RequireRole roles={["operator", "handler", "witness", "viewer"]}><VerifyPage /></RequireRole>} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Route>
         </Routes>

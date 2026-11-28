@@ -3,6 +3,7 @@
 //   GET /api/cases/:caseId/evidence   사건의 증거 목록
 //   GET /api/evidence/:id             증거 상태와 이력 (권한이 없으면 404)
 //   GET /api/evidence/:id/verify      기관 노드 4개에 직접 물어 기록이 같은지 비교 (권한은 위와 같음)
+//   GET /api/tx/:hash                 거래 해시 → 그 거래가 남긴 증거 기록의 증거 ID (볼 권한이 있을 때만)
 //   GET /api/my-evidence              내가 보관 중이거나 인계 요청을 받은 증거
 import express from "express";
 import * as chain from "../lib/chain.js";
@@ -54,6 +55,14 @@ router.get("/evidence/:id/verify", async (req, res) => {
   if (!isBytes32(id)) return fail(res, 400, "증거 ID 형식이 아닙니다");
   if (!(await visibleEvidence(req, id))) return fail(res, 404, "증거가 없거나 볼 권한이 없습니다");
   res.json(await chain.verifyAcrossNodes(id));
+});
+
+router.get("/tx/:hash", async (req, res) => {
+  const { hash } = req.params;
+  if (!isBytes32(hash)) return fail(res, 400, "거래 해시 형식이 아닙니다");
+  const found = await chain.evidenceOfTx(hash);
+  if (!found || !(await visibleEvidence(req, found.id))) return fail(res, 404, "증거가 없거나 볼 권한이 없습니다");
+  res.json({ evidenceId: found.id, event: found.event, blockNumber: found.blockNumber });
 });
 
 router.get("/my-evidence", async (req, res) => {
