@@ -397,6 +397,47 @@ npm run besu:allowlist:off
 
 Besu가 필요한 확인(`gateway:check`, `storage:check`, 화면 테스트)은 CI에서 돌리지 않는다. 로컬에서 새 체인을 띄워 확인한다.
 
+## 공개 시연 (Vercel + ngrok)
+
+웹은 Vercel에, 노드 4개와 게이트웨이는 이 컴퓨터에 두고 게이트웨이만 ngrok 고정 주소로 연다. 노드 RPC는 그대로 `127.0.0.1`에만 열려 있다. **공개 주소는 이 컴퓨터에서 `npm run public`이 켜져 있을 때만 동작한다.**
+
+```
+브라우저 → 웹 (Vercel, 정적 파일)
+        → /api, /auth, MetaMask RPC → https://<ngrok 고정 주소> → 게이트웨이(4000) → Besu 노드 4개 (127.0.0.1)
+```
+
+**Vercel (처음 1번):** GitHub 저장소를 가져온 뒤 아래처럼 설정한다. 이후에는 푸시할 때마다 다시 배포된다.
+
+| 항목 | 값 |
+|---|---|
+| Framework Preset | Other |
+| Root Directory | `./` (웹이 `../artifacts`의 ABI를 가져오므로 루트에서 빌드) |
+| Install Command | `npm ci && npm ci --prefix web` |
+| Build Command | `npx hardhat compile && npm --prefix web run build` |
+| Output Directory | `web/dist` |
+| 환경 변수 | `VITE_GATEWAY_URL`(ngrok 고정 주소), `VITE_CHAIN_ID=20261`, `VITE_EVIDENTIA_ADDRESS`, `VITE_DID_REGISTRY_ADDRESS` (`web/.env`의 값) |
+
+컨트랙트 주소는 같은 배포 계정으로 새 체인에 배포하면 매번 같게 나온다. 그래서 `besu:reset` 뒤에도 Vercel을 다시 배포할 필요가 없다.
+
+**ngrok (처음 1번):** `brew install ngrok` → `ngrok config add-authtoken <토큰>`. 무료 계정의 고정 도메인은 dashboard.ngrok.com/domains 에 있다. 루트 `.env`에 적는다.
+
+```
+PUBLIC_GATEWAY_URL=https://<ngrok 고정 주소>
+PUBLIC_WEB_URL=https://<vercel 주소>
+```
+
+**켜기:**
+
+```
+npm run besu:up
+npm run public      # 게이트웨이(공개 주소·허용 출처 설정) + ngrok 터널. Ctrl+C로 둘 다 끈다
+```
+
+- 사용자는 MetaMask 네트워크 RPC를 `https://<ngrok 고정 주소>/rpc`, 체인 ID `20261`로 둔다.
+- ngrok 무료 터널은 브라우저 GET 요청에 경고 페이지를 끼운다. 웹은 요청마다 `ngrok-skip-browser-warning` 헤더를 보내 건너뛰고, 게이트웨이 CORS가 이 헤더를 허용한다.
+- MetaMask가 새 `vercel.app` 주소를 피싱 의심으로 경고할 수 있다. 새로 생긴 무료 호스팅 주소라서 뜨는 경고다. 거래는 게이트웨이 방화벽이 Evidentia와 DID 레지스트리로만 보낸다.
+- 배포 주소로 화면 테스트: `WEB_URL=https://<vercel 주소>/ GATEWAY_URL=https://<ngrok 고정 주소> node tools/e2e/evidentia.mjs .` (`npm run public`이 켜진 상태, 새 체인 + `demo:setup` 뒤)
+
 ## 주장의 범위와 한계
 
 이 서비스가 보여주는 것은 "등록한 뒤에 파일이 바뀌지 않았다"와 "누가 언제 다뤘는가"뿐이다. 기존 절차를 대신하지 않고 보완한다.
@@ -413,7 +454,7 @@ Besu가 필요한 확인(`gateway:check`, `storage:check`, 화면 테스트)은 
 
 ## 실제 서비스와 이 구현의 차이
 
-- **노드:** 여러 기관이 노드를 나눠 갖는다는 가정을, 한 컴퓨터의 Docker 컨테이너 4개로 흉내 낸다.
+- **노드:** 여러 기관이 노드를 나눠 갖는다는 가정을, 한 컴퓨터의 Docker 컨테이너 4개로 흉내 낸다. 공개 시연도 웹만 Vercel에 있고 노드와 게이트웨이는 이 컴퓨터에 있어서, 컴퓨터가 꺼지면 공개 주소도 멈춘다. 실제라면 기관마다 자기 서버에서 노드를 돌리고 게이트웨이만 공개한다.
 - **키:** 시연용 키가 로컬 파일에 평문으로 있다. 하드웨어 지갑, 기관별 키 보관, 키 백업 절차는 다루지 않는다.
 - **게이트웨이:**
   - 1대이고, 세션은 메모리에, 요청함과 신청 내역은 파일 하나에 둔다.
