@@ -4,14 +4,14 @@ import { Link, useNavigate, useParams } from "react-router";
 import { ethers } from "ethers";
 import { api } from "../lib/api";
 import { caseIdOf } from "../lib/evidentia";
-import { Alert, Card, Did, Field, FilePicker, Hash, Loadable, PageHeader, useLoad } from "../components/ui";
+import { Alert, Badge, Card, Did, Field, FilePicker, Hash, Loadable, PageHeader, useLoad } from "../components/ui";
 import { ChainCheck } from "../components/chaincheck";
 
 const isHash = (v) => /^0x[0-9a-fA-F]{64}$/.test(v);
 const evidenceIdOf = (fileHash, caseId) => ethers.keccak256(ethers.AbiCoder.defaultAbiCoder().encode(["bytes32", "bytes32"], [fileHash, caseId]));
 
 export default function VerifyPage() {
-  const { id } = useParams();
+  const { id, caseId } = useParams();
   const navigate = useNavigate();
   const [text, setText] = useState("");
   const [file, setFile] = useState(null);
@@ -23,9 +23,14 @@ export default function VerifyPage() {
 
   async function findByText() {
     const v = text.trim();
+    // 16진수가 아니면 사건 이름으로 보고 사건 ID를 계산한다
+    if (!isHash(v)) {
+      setFinding(null);
+      return navigate(`/verify/case/${caseIdOf(v)}`);
+    }
     setFinding({ busy: true });
+    // 증거 ID → 거래 해시 → 사건 ID 순서로 찾는다
     try {
-      // 증거 ID로 먼저 찾고, 없으면 거래 해시로 본다
       await api(`/api/evidence/${v}`);
       setFinding(null);
       return open(v);
@@ -35,9 +40,16 @@ export default function VerifyPage() {
     try {
       const r = await api(`/api/tx/${v}`);
       setFinding(null);
-      open(r.evidenceId);
-    } catch (e) {
-      setFinding({ error: e.message });
+      return open(r.evidenceId);
+    } catch {
+      // 거래 해시도 아니면 아래로
+    }
+    try {
+      await api(`/api/cases/${v}/evidence`);
+      setFinding(null);
+      return navigate(`/verify/case/${v}`);
+    } catch {
+      setFinding({ error: "증거 ID, 거래 해시, 사건 ID 어느 것으로도 찾지 못했습니다. 없거나 볼 권한이 없습니다." });
     }
   }
 
@@ -53,11 +65,11 @@ export default function VerifyPage() {
         description="증거가 블록체인에 기록됐는지, 기관마다 따로 운영하는 노드 4개가 모두 같은 기록을 갖고 있는지 확인합니다. 자격이 있는 사건의 증거만 확인할 수 있습니다."
       />
       <div className="grid two">
-        <Card title="증거 ID 또는 거래 해시로 찾기" subtitle="증거 화면의 증거 ID나, MetaMask 활동 탭의 거래 해시를 붙여 넣으세요">
-          <Field label="증거 ID 또는 거래 해시" error={text.trim() && !isHash(text.trim()) ? "0x로 시작하는 64자리 16진수입니다" : null}>
-            <input value={text} onChange={(e) => setText(e.target.value)} placeholder="0x…" />
+        <Card title="ID로 찾기" subtitle="증거 ID, 거래 해시(MetaMask 활동 탭), 사건 ID, 또는 사건 이름을 넣으세요">
+          <Field label="증거 ID · 거래 해시 · 사건 ID · 사건 이름" hint="사건으로 찾으면 그 사건의 증거를 모두 확인합니다">
+            <input value={text} onChange={(e) => setText(e.target.value)} placeholder="0x… 또는 사건-2026-001" list="verify-cases" />
           </Field>
-          <button className="primary" disabled={!isHash(text.trim()) || finding?.busy} onClick={findByText}>
+          <button className="primary" disabled={!text.trim() || finding?.busy} onClick={findByText}>
             {finding?.busy ? "찾는 중…" : "찾기"}
           </button>
         </Card>
@@ -78,6 +90,7 @@ export default function VerifyPage() {
       </div>
       {finding?.error && <Alert tone="danger" title="찾지 못했습니다">{finding.error}</Alert>}
       {id && <Result key={id} id={id} />}
+      {caseId && <CaseResult key={caseId} caseId={caseId} />}
     </>
   );
 }
@@ -117,6 +130,75 @@ function Result({ id }) {
           <ChainCheck id={state.id} autoRun />
         </>
       )}
+    </Loadable>
+  );
+}
+
+/// 사건의 증거마다 노드 4개 비교 결과를 한 줄씩
+function CaseResult({ caseId }) {
+  const data = useLoad(async () => {
+    const c = await api(`/api/cases/${caseId}/evidence`);
+    const checks = await Promise.all(c.evidence.map((e) => api(`/api/evidence/${e.id}/verify`).catch((err) => ({ error: err.message }))));
+    return { ...c, checks };
+  }, [caseId]);
+  if (data.error) return <Alert tone="danger" title="찾지 못했습니다">사건이 없거나 볼 권한이 없습니다. 사건 이름은 띄어쓰기까지 같아야 합니다.</Alert>;
+  return (
+    <Loadable state={data}>
+      {({ name, evidence, checks }) => {
+        const agree = checks.filter((c) => c.allAgree).length;
+        return (
+          <Card title={name || "사건"} subtitle={`사건 ID ${caseId.slice(0, 10)}…${caseId.slice(-6)} · 노드에 직접 물어 증거마다 비교한 결과`}>
+            {evidence.length === 0 ? (
+              <Alert tone="warn" title="이 사건에 등록된 증거가 없습니다">증거가 등록되면 여기서 확인할 수 있습니다.</Alert>
+            ) : agree === evidence.length ? (
+              <Alert tone="ok" title={`증거 ${evidence.length}건 모두 기관 노드 4개의 기록이 같습니다`}>각 증거를 누르면 블록 번호·거래 해시·블록 해시까지 볼 수 있습니다.</Alert>
+            ) : (
+              <Alert tone="warn" title={`증거 ${evidence.length}건 중 ${agree}건만 노드 4개 기록이 모두 같습니다`}>아래에서 다른 증거를 눌러 어느 노드가 다른지 확인하세요.</Alert>
+            )}
+            {evidence.length > 0 && (
+              <table className="chain-check">
+                <thead>
+                  <tr>
+                    <th>증거</th>
+                    <th>파일 지문</th>
+                    <th>현재 보관자</th>
+                    <th>노드 비교</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {evidence.map((e, i) => {
+                    const c = checks[i];
+                    return (
+                      <tr key={e.id}>
+                        <td>
+                          <Link to={`/verify/${e.id}`}>{e.id.slice(0, 10)}…</Link>
+                        </td>
+                        <td>
+                          <Hash value={e.fileHash} />
+                        </td>
+                        <td>
+                          <Did value={e.custodian} />
+                        </td>
+                        <td>
+                          {c.error ? (
+                            <Badge tone="danger">확인 실패</Badge>
+                          ) : c.allAgree ? (
+                            <Badge tone="ok">일치 {c.agreeing}/{c.total}</Badge>
+                          ) : (
+                            <Badge tone="warn">
+                              {c.agreeing}/{c.total} 일치
+                            </Badge>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            )}
+          </Card>
+        );
+      }}
     </Loadable>
   );
 }

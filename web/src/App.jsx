@@ -126,6 +126,7 @@ export default function App() {
             <Route path="transfers" element={<RequireRole roles={["handler"]}><TransfersPage /></RequireRole>} />
             <Route path="witness" element={<RequireRole roles={["witness"]}><WitnessPage /></RequireRole>} />
             <Route path="verify" element={<RequireRole roles={["operator", "handler", "witness", "viewer"]}><VerifyPage /></RequireRole>} />
+            <Route path="verify/case/:caseId" element={<RequireRole roles={["operator", "handler", "witness", "viewer"]}><VerifyPage /></RequireRole>} />
             <Route path="verify/:id" element={<RequireRole roles={["operator", "handler", "witness", "viewer"]}><VerifyPage /></RequireRole>} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Route>
