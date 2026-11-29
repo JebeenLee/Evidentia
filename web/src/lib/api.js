@@ -46,7 +46,8 @@ export async function api(path, { method = "GET", body } = {}) {
   try {
     res = await fetch(`${GATEWAY}${path}`, {
       method,
-      headers: { ...(getToken() ? { authorization: `Bearer ${getToken()}` } : {}), ...(body ? { "content-type": "application/json" } : {}) },
+      // ngrok 무료 터널이 브라우저 GET에 띄우는 안내 페이지를 건너뛴다 (로컬에서는 의미 없음)
+      headers: { "ngrok-skip-browser-warning": "1", ...(getToken() ? { authorization: `Bearer ${getToken()}` } : {}), ...(body ? { "content-type": "application/json" } : {}) },
       body: body ? JSON.stringify(body) : undefined,
     });
   } catch {

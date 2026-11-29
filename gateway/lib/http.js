@@ -24,7 +24,7 @@ export function webCors(req, res, next) {
   if (origin && C.WEB_ORIGINS.includes(origin)) {
     res.setHeader("Access-Control-Allow-Origin", origin);
     res.setHeader("Vary", "Origin");
-    res.setHeader("Access-Control-Allow-Headers", "Authorization, Content-Type");
+    res.setHeader("Access-Control-Allow-Headers", "Authorization, Content-Type, ngrok-skip-browser-warning");
     res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
   } else if (origin) {
     return fail(res, 403, "허용되지 않은 출처입니다");

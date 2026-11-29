@@ -13,7 +13,7 @@ const ROOT = path.resolve(process.argv[2] || ".");
 const OUT = path.join(path.dirname(fileURLToPath(import.meta.url)), "out", "evidentia");
 fs.mkdirSync(OUT, { recursive: true });
 const env = dotenv.parse(fs.readFileSync(path.join(ROOT, ".env")));
-const GATEWAY = "http://localhost:4000";
+const GATEWAY = process.env.GATEWAY_URL || "http://localhost:4000";
 const WEB = "http://localhost:5173/";
 const CASE = "사건-2026-001";
 const EVIDENCE = path.join(ROOT, "demo", "evidence", "disk-image.img");
