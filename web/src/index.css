@@ -30,6 +30,7 @@
 }
 body {
   margin: 0;
+  word-break: keep-all; /* 한글을 글자 단위가 아니라 단어 단위로 줄바꿈 */
 }
 h1,
 h2,
