@@ -24,6 +24,7 @@
     "besu:allowlist:check": "node besu/allowlist-check.js",
     "gateway:install": "npm --prefix gateway install",
     "gateway": "node gateway/server.js",
+    "public": "node scripts/public.js",
     "gateway:check": "node gateway/check.js"
   },
   "devDependencies": {
